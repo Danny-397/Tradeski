@@ -81,6 +81,16 @@
     /* ---- the banner ------------------------------------------------------ */
     // Called again once the snapshot has loaded, to fill in its date: the banner
     // may already be up from TRADESKI_EARLY_BANNER, so update it in place.
+    // Render suspends free backends when the month's shared free hours run out, and
+    // resumes them on the 1st. Only shown while the backend can't be reached.
+    function pausedUntil() {
+      var now = new Date()
+      if (now.getDate() === 1) return 'This month’s free hosting hours ran out; it comes back on its own later today.'
+      var first = new Date(now.getFullYear(), now.getMonth() + 1, 1)
+      return 'This month’s free hosting hours have run out; it comes back on its own on ' +
+        first.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) + '.'
+    }
+
     function showBanner(snap) {
         var when = "a recent trading day";
         if (snap && snap.capturedAt) {
@@ -111,6 +121,7 @@
               'replaying a snapshot of <strong>real market data captured <span class="demo-when">' + when + '</span></strong>. ' +
               'Charts, indicators, the screener and the macro strip are genuine values from that moment. ' +
               'Live streaming, news and account features need the backend.' +
+              (AUTOMATED ? '' : ' ' + pausedUntil()) +
             '</span>' +
             '<a class="demo-link" href="https://github.com/Danny-397/Tradeski" ' +
                'target="_blank" rel="noopener">Source &amp; technical report &nearr;</a>';
