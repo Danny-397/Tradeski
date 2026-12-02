@@ -836,6 +836,16 @@ def test_capture_symbol_rejects_a_chain_quoted_outside_market_hours():
                               exdiv_fn=lambda s: None) is not None
 
 
+def test_price_at_a_zero_stock_price_and_a_high_iv_payoff_grid():
+    # At S = 0 a call is worthless and a put is worth its discounted strike.
+    assert opt.bs_price("call", 0.0, 100, 0.5, R, 0.3) == 0.0
+    assert opt.bs_price("put", 0.0, 100, 0.5, R, 0.3) == pytest.approx(100 * math.exp(-R * 0.5))
+    # IV high enough that the payoff grid starts at $0 (MARA, ~100% IV, 45 days) must not raise.
+    leg = {"type": "put", "qty": -1, "strike": 6.0, "price": 0.6, "iv": 1.0, "bid": 0.55, "ask": 0.65}
+    res = opt.analyze([leg], 6.17, 45 / 365, R, sigma=1.0, points=3)
+    assert res["curves"]["prices"][0] == 0.0
+
+
 def test_symbol_list_is_clean():
     import importlib
     sys.path.insert(0, os.path.join(ROOT, "scripts"))

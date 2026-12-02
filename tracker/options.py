@@ -67,7 +67,7 @@ def bs_price(kind: str, S: float, K: float, T: float, r: float, sigma: float, q:
     """Black-Scholes(-Merton) price per share. kind is "call" or "put"."""
     if T <= 0:
         return max(S - K, 0.0) if kind == "call" else max(K - S, 0.0)
-    if sigma <= 0:
+    if sigma <= 0 or S <= 0:      # S = 0: the payoff grid's floor for a high-IV stock; log(S/K) is undefined
         return _forward_bounds(kind, S, K, T, r, q)[0]
     d1, d2 = _d1_d2(S, K, T, r, sigma, q)
     if kind == "call":
