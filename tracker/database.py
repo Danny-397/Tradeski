@@ -37,7 +37,8 @@ def _connect():
     """Return a DB connection for the active backend."""
     if _USE_PG:
         import psycopg2
-        return psycopg2.connect(DATABASE_URL)
+        # A hung connect would block startup forever (the outage handling only catches errors).
+        return psycopg2.connect(DATABASE_URL, connect_timeout=10)
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     return sqlite3.connect(DB_PATH)
 
