@@ -835,7 +835,7 @@ def test_nightly_job_records_iv_and_builds_the_all_symbol_scan(tmp_path):
     import importlib
     sys.path.insert(0, os.path.join(ROOT, "scripts"))
     cap = importlib.import_module("capture_options")
-    eod = _eod_file(days=(10, 30, 45))
+    eod = _eod_file(days=(10, 30, 60))  # 60 is outside the 20-50 scan window, so a monthly there cannot win
     reading, scans = cap.analyse_symbol(eod, R)
     assert reading["iv"] == pytest.approx(SIGMA, abs=0.01) and reading["dte"] in (29, 30, 31)
     assert set(scans) == set(opt.SCAN_KINDS)
