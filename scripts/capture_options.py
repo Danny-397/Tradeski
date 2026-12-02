@@ -82,7 +82,7 @@ def capture_symbol(symbol: str, now: str, expirations_fn=None, chain_fn=None, ex
     # after-close run hours late: an all-zero chain counts as no answer, so the
     # caller keeps the previous file instead of overwriting it.
     rows = [r for c in out["chains"].values() for r in c["calls"] + c["puts"]]
-    if sum(1 for r in rows if r.get("bid", 0) > 0) < 0.1 * len(rows):
+    if sum(1 for r in rows if (r.get("bid") or 0) > 0) < 0.1 * len(rows):   # Yahoo leaves some bids None
         return None
     out["ex_dividend"] = exdiv_fn(symbol)       # {date, amount} or None (non-payers)
     return out
