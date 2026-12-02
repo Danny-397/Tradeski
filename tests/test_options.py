@@ -820,6 +820,18 @@ def test_capture_symbol_saves_the_backend_shape():
                               exdiv_fn=lambda s: None) is None
 
 
+def test_capture_symbol_rejects_a_chain_quoted_outside_market_hours():
+    import importlib
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    cap = importlib.import_module("capture_options")
+    e = _expiry(30)
+    _, raw = raw_chain(30)
+    for r in raw["calls"] + raw["puts"]:
+        r["bid"] = r["ask"] = 0.0                     # what Yahoo serves before the open
+    assert cap.capture_symbol("TEST", "x", expirations_fn=lambda s: [e], chain_fn=lambda s, x: raw,
+                              exdiv_fn=lambda s: None) is None
+
+
 def test_symbol_list_is_clean():
     import importlib
     sys.path.insert(0, os.path.join(ROOT, "scripts"))
