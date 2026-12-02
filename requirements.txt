@@ -1,17 +1,17 @@
 # Pinned to exact versions (2026-10-30) so every deploy installs the same
 # packages CI tested. Bump deliberately; with Dependabot security updates
 # on (Settings > Code security), a known vulnerability in a pin opens a PR.
-yfinance==1.7.0
+yfinance==1.8.0
 requests==2.34.2
 python-dotenv==1.2.4
 flask==3.1.3
 flask-cors==6.0.5
-flask-socketio==5.7.0
+flask-socketio==5.7.2
 gevent==26.9.0
 gevent-websocket==0.10.1
-gunicorn==26.2.0
-numpy==1.26.4
-anthropic==2.3.0  # output_config (effort) on messages.create
+gunicorn==27.0.1
+numpy==2.5.5
+anthropic==2.14.0  # output_config (effort) on messages.create
 flask-limiter==4.1.1
 vaderSentiment==3.3.2
 psycopg2-binary==2.9.13
