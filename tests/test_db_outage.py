@@ -50,3 +50,13 @@ def test_holding_uses_the_newest_price(monkeypatch):
     monkeypatch.setattr(app, "get_stock_price", lambda s: (_ for _ in ()).throw(AssertionError("not needed")))
     h = app._enrich_holding({"symbol": "AAPL", "shares": 2, "avg_cost": 100.0})
     assert h["market_value"] == 220.0
+
+
+def test_postgres_connect_cannot_hang(monkeypatch):
+    # A database that never answers must fail like a refused one, or startup blocks forever.
+    psycopg2 = pytest.importorskip("psycopg2")
+    seen = {}
+    monkeypatch.setattr(psycopg2, "connect", lambda *a, **k: seen.update(k))
+    monkeypatch.setattr(app.database, "_USE_PG", True)
+    app.database._connect()
+    assert 0 < seen.get("connect_timeout", 0) <= 30
