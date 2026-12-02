@@ -830,6 +830,10 @@ def test_capture_symbol_rejects_a_chain_quoted_outside_market_hours():
         r["bid"] = r["ask"] = 0.0                     # what Yahoo serves before the open
     assert cap.capture_symbol("TEST", "x", expirations_fn=lambda s: [e], chain_fn=lambda s, x: raw,
                               exdiv_fn=lambda s: None) is None
+    _, raw = raw_chain(30)
+    raw["calls"][12]["bid"] = None                    # Yahoo leaves some bids empty; that is not an error
+    assert cap.capture_symbol("TEST", "x", expirations_fn=lambda s: [e], chain_fn=lambda s, x: raw,
+                              exdiv_fn=lambda s: None) is not None
 
 
 def test_symbol_list_is_clean():
