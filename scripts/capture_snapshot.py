@@ -124,7 +124,7 @@ def merge_iv(history, day, readings):
     return merge(history, day, readings)
 
 
-def record_iv(endpoints):
+def record_iv(endpoints, record=True):
     """Today's ATM implied vol at about 30 days, per ticker, into iv_history.json.
 
     Tradeski has no source for IV history, so it keeps its own: one reading a
@@ -156,7 +156,7 @@ def record_iv(endpoints):
                 print("  %-6s %s  IV %.1f%%" % (s, expiry, chain["atm_iv"] * 100))
         except Exception as e:  # noqa: BLE001
             print("  %-6s FAILED %s" % (s, e))
-    if not readings:
+    if not readings or not record:
         return
     try:
         with io.open(IV_OUT, encoding="utf-8") as f:
@@ -202,6 +202,7 @@ def capture_eod_chains():
         print("  %-6s %d expiries" % (s, len(out["chains"])))
     if saved:
         write_archive(opt.archive_day(saved, now))
+    return len(saved)
 
 
 def write_archive(day):
@@ -253,8 +254,10 @@ def main():
         except Exception as e:  # noqa: BLE001
             print("  %s FAILED %s" % (path, e))
 
-    record_iv(endpoints)
-    capture_eod_chains()
+    # Chains first: none fresh means Yahoo served zeroed quotes (a run started
+    # outside market hours), and IV read from those would poison the history.
+    fresh = capture_eod_chains()
+    record_iv(endpoints, record=bool(fresh))
 
     print("macro (FRED public CSV):")
     endpoints["/macro"] = build_macro()
