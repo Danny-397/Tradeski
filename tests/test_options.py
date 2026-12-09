@@ -937,3 +937,34 @@ def test_spreads_rank_by_return_on_risk_puts_by_annualised():
     rows = [{"return_pct": 30.0, "annualized_pct": 200.0}, {"return_pct": 25.0, "annualized_pct": 400.0}]
     assert sorted(rows, key=opt.scan_rank_key("iron_condor"))[0]["return_pct"] == 30.0
     assert sorted(rows, key=opt.scan_rank_key("cash_secured_put"))[0]["annualized_pct"] == 400.0
+
+
+def test_nightly_job_skips_market_hours_and_a_close_already_published(tmp_path):
+    import importlib
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    cap = importlib.import_module("capture_options")
+
+    def ny(y, m, d, h, mi):
+        return dt.datetime(y, m, d, h, mi, tzinfo=opt._ET)
+
+    # The latest close: today after 16:15 on a weekday, else the weekday before.
+    assert cap.session_day(ny(2026, 12, 7, 16, 52)) == dt.date(2026, 12, 7)   # Monday evening
+    assert cap.session_day(ny(2026, 12, 8, 2, 18)) == dt.date(2026, 12, 7)    # small hours Tuesday
+    assert cap.session_day(ny(2026, 12, 7, 8, 0)) == dt.date(2026, 12, 4)     # Monday morning: Friday
+    assert cap.session_day(ny(2026, 12, 5, 20, 0)) == dt.date(2026, 12, 4)    # Saturday: Friday
+    # Midday quotes are never saved as the close (the 12-02 run started at 12:04 New York).
+    assert "market is open" in cap.skip_reason(ny(2026, 12, 2, 12, 4), None)
+    assert "market is open" in cap.skip_reason(ny(2026, 12, 2, 12, 4), None, force=True)
+    assert cap.skip_reason(ny(2026, 12, 5, 12, 0), None) is None              # Saturday noon is not open
+    # Nothing published yet: capture.
+    assert cap.skip_reason(ny(2026, 12, 7, 16, 52), str(tmp_path)) is None
+    (tmp_path / "options").mkdir()
+    index = tmp_path / "options" / "index.json"
+    index.write_text('{"updated": "2026-12-04T21:55:00+00:00", "symbols": {}}')   # Friday's close
+    assert cap.skip_reason(ny(2026, 12, 7, 16, 52), str(tmp_path)) is None         # Monday's is new
+    assert cap.skip_reason(ny(2026, 12, 5, 21, 0), str(tmp_path)).startswith("the 2026-12-04 close")
+    index.write_text('{"updated": "2026-12-07T21:55:00+00:00", "symbols": {}}')   # Monday's, published
+    assert "already published" in cap.skip_reason(ny(2026, 12, 7, 18, 37), str(tmp_path))
+    assert cap.skip_reason(ny(2026, 12, 7, 18, 37), str(tmp_path), force=True) is None
+    index.write_text("not json")
+    assert cap.skip_reason(ny(2026, 12, 7, 18, 37), str(tmp_path)) is None         # unreadable: capture
