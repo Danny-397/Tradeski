@@ -19,6 +19,11 @@ Writes, under out/options/:
 
 A symbol that fails today keeps its previous file from --prev while that file
 still has an expiry in the future.
+
+The workflow runs this several times each evening, because GitHub often starts
+scheduled runs hours late and Yahoo blanks most quotes overnight. A run does
+nothing (and succeeds) while the market is open, so midday quotes are never
+saved as closing ones, and once the latest close is already published.
 """
 
 from __future__ import annotations
@@ -49,6 +54,7 @@ IV_NOTE = ("At-the-money implied volatility of the expiry nearest 30 days out, r
 # The scanner's defaults (frontend/options.html), for the precomputed all-symbol scan.
 SCAN_DEFAULTS = {"min_dte": 20, "max_dte": 50, "max_delta": 0.30, "min_oi": 100, "max_spread_pct": 10.0}
 DEFAULT_RATE = 0.04        # as the backend assumes when FRED is unavailable
+OPEN, CLOSE = dt.time(9, 30), dt.time(16, 15)   # New York; quotes settle a few minutes after the 16:00 close
 
 
 def load_symbols(path: str = SYMBOLS_FILE) -> list:
@@ -196,13 +202,49 @@ def still_useful(path: str) -> dict | None:
     return data if any(opt.year_fraction(e) > 0 for e in chains) else None
 
 
+def session_day(when: dt.datetime) -> dt.date:
+    """The trading day whose close is the latest one at ``when``: today after the
+    close on a weekday, else the weekday before (holidays are not modelled)."""
+    t = when.astimezone(opt._ET)
+    day = t.date()
+    if day.weekday() < 5 and t.time() >= CLOSE:
+        return day
+    day -= dt.timedelta(days=1)
+    while day.weekday() >= 5:
+        day -= dt.timedelta(days=1)
+    return day
+
+
+def skip_reason(now: dt.datetime, prev_dir, force: bool = False) -> str | None:
+    """Why this run should do nothing, or None to capture."""
+    t = now.astimezone(opt._ET)
+    if t.weekday() < 5 and OPEN <= t.time() < CLOSE:
+        return "the market is open (%s New York); these would be midday quotes, not the close" % t.strftime("%H:%M")
+    if force or not prev_dir:
+        return None
+    try:
+        with io.open(os.path.join(prev_dir, "options", "index.json"), encoding="utf-8") as f:
+            updated = dt.datetime.fromisoformat(json.load(f)["updated"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if session_day(updated) >= session_day(now):
+        return "the %s close is already published" % session_day(now).isoformat()
+    return None
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--prev", default=None, help="previous run's output directory, if any")
     ap.add_argument("--symbols", default=SYMBOLS_FILE)
     ap.add_argument("--pause", type=float, default=0.3, help="seconds between symbols, to be gentle with Yahoo")
+    ap.add_argument("--force", action="store_true", help="capture even if the latest close is already published")
     args = ap.parse_args(argv)
+
+    reason = skip_reason(dt.datetime.now(dt.timezone.utc), args.prev, args.force)
+    if reason:
+        print("nothing to do: " + reason)
+        return 0
 
     symbols = load_symbols(args.symbols)
     out_dir = os.path.join(args.out_dir, "options")

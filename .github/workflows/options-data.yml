@@ -13,10 +13,17 @@ name: Options data
 # and index.json (which symbols are covered). If fewer than half the symbols
 # answer, nothing is published and yesterday's branch stays; a symbol that fails
 # on its own keeps yesterday's file while it still has an expiry ahead.
+#
+# GitHub often starts scheduled runs hours late, and by the middle of the night
+# Yahoo has blanked most bids and asks, so one late start used to cost the day.
+# It is scheduled three times each evening; a run that finds the latest close
+# already published, or the market still open, does nothing and succeeds.
 
 on:
   schedule:
     - cron: "52 21 * * 1-5"   # 21:52 UTC, after the 16:00 ET close in both EDT and EST
+    - cron: "37 23 * * 1-5"   # 23:37 UTC, a backup if the first is late or Yahoo was slow
+    - cron: "17 1 * * 2-6"    # 01:17 UTC, the same evening in New York (Tue-Sat in UTC)
   workflow_dispatch:
 
 permissions:
@@ -50,9 +57,11 @@ jobs:
             echo "no previous data"
 
       - name: Capture
-        run: python scripts/capture_options.py --out-dir out --prev prev
+        # A manual run captures again even if today's close is already published.
+        run: python scripts/capture_options.py --out-dir out --prev prev ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
 
       - name: Publish to the options-data branch (one commit, replaced each run)
+        if: hashFiles('out/options/index.json') != ''
         run: |
           cd out
           git init -q -b options-data
