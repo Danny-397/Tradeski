@@ -180,3 +180,23 @@ def test_the_committed_archive_is_consistent():
     for d in idx["days"]:
         day = json.load(open(os.path.join(ROOT, "data", "options-archive", d + ".json")))
         assert day["date"] == d and day["symbols"]
+
+
+def test_snapshot_options_are_real_quotes(snapshot):
+    """A run started overnight once saved Yahoo's blank quotes: IV of 1.6% on AAPL."""
+    chains = {k: v for k, v in snapshot["endpoints"].items() if k.startswith("/options/chain")}
+    assert chains
+    for key, chain in chains.items():
+        assert chain.get("atm_iv") and chain["atm_iv"] > 0.05, key
+
+
+def test_blank_quotes_keep_the_previous_snapshots_options(tmp_path):
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import capture_snapshot as cap
+    prev = tmp_path / "demo-snapshot.js"
+    prev.write_text('/* x */\nwindow.TRADESKI_SNAPSHOT = {"endpoints": {"/options/chain?symbol=AAPL&expiry=e": '
+                    '{"atm_iv": 0.23}, "/stats?symbol=AAPL": {}}};\n', encoding="utf-8")
+    assert cap.previous_options(str(prev)) == {"/options/chain?symbol=AAPL&expiry=e": {"atm_iv": 0.23}}
+    assert cap.previous_options(str(tmp_path / "missing.js")) == {}
+    prev.write_text("garbage", encoding="utf-8")
+    assert cap.previous_options(str(prev)) == {}

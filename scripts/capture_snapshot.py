@@ -144,8 +144,9 @@ def record_iv(endpoints, record=True):
                 continue
             path = "/options/chain?symbol=%s&expiry=%s" % (s, expiry)
             chain = get_json(path)
-            if s == DEFAULT_SYM:
+            if s == DEFAULT_SYM and record:
                 # The offline Options window opens on the backend's default expiry.
+                # Not from zeroed quotes: main() keeps the previous snapshot's instead.
                 endpoints["/options/expirations?symbol=%s" % s] = exp
                 endpoints[path] = chain
                 if exp.get("default") and exp["default"] != expiry:
@@ -175,6 +176,17 @@ def record_iv(endpoints, record=True):
         json.dump(history, f, separators=(",", ":"), sort_keys=True)
         f.write("\n")
     print("  wrote %s (%d symbols)" % (IV_OUT, len(readings)))
+
+
+def previous_options(path=OUT):
+    """The /options/ endpoints of the snapshot already on disk, or {}."""
+    try:
+        with io.open(path, encoding="utf-8") as f:
+            text = f.read()
+        body = text[text.index("window.TRADESKI_SNAPSHOT = ") + len("window.TRADESKI_SNAPSHOT = "):].strip().rstrip(";")
+        return {k: v for k, v in json.loads(body)["endpoints"].items() if k.startswith("/options/")}
+    except (OSError, ValueError, KeyError):
+        return {}
 
 
 def capture_eod_chains():
@@ -258,6 +270,12 @@ def main():
     # outside market hours), and IV read from those would poison the history.
     fresh = capture_eod_chains()
     record_iv(endpoints, record=bool(fresh))
+    if not fresh:
+        # The offline Options window keeps the last good chain rather than show
+        # IV of 1-6% read from blank quotes (12-04 and 12-08, runs started overnight).
+        kept = previous_options()
+        endpoints.update(kept)
+        print("options: quotes are blank, kept the previous snapshot's %d option endpoints" % len(kept))
 
     print("macro (FRED public CSV):")
     endpoints["/macro"] = build_macro()
