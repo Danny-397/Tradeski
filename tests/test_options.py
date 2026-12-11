@@ -6,6 +6,7 @@ Black-Scholes, so the right answers are known.
 """
 
 import datetime as dt
+import json
 import math
 import os
 import sys
@@ -968,3 +969,40 @@ def test_nightly_job_skips_market_hours_and_a_close_already_published(tmp_path):
     assert cap.skip_reason(ny(2026, 12, 7, 18, 37), str(tmp_path), force=True) is None
     index.write_text("not json")
     assert cap.skip_reason(ny(2026, 12, 7, 18, 37), str(tmp_path)) is None         # unreadable: capture
+
+
+def test_nightly_job_knows_market_holidays():
+    import importlib
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    cap = importlib.import_module("capture_options")
+    # NYSE's published calendars: a Saturday holiday closes the Friday before, a Sunday
+    # one the Monday after, and New Year's Day on a Saturday (2028) closes nothing.
+    assert sorted(d.isoformat() for d in cap.market_holidays(2026)) == [
+        "2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25",
+        "2026-06-19", "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25"]
+    assert sorted(d.isoformat() for d in cap.market_holidays(2027)) == [
+        "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31",
+        "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"]
+    assert dt.date(2028, 1, 1) not in cap.market_holidays(2028)
+    assert dt.date(2027, 12, 31) not in cap.market_holidays(2027)
+
+    def ny(y, m, d, h, mi):
+        return dt.datetime(y, m, d, h, mi, tzinfo=opt._ET)
+
+    # Thanksgiving evening's latest close is Wednesday's, so it is not saved again.
+    assert cap.session_day(ny(2026, 11, 26, 18, 0)) == dt.date(2026, 11, 25)
+    assert cap.session_day(ny(2026, 12, 28, 9, 0)) == dt.date(2026, 12, 24)   # Christmas Friday skipped
+    assert cap.session_day(ny(2026, 11, 27, 16, 30)) == dt.date(2026, 11, 27)  # half day: still a close
+
+
+def test_iv_history_drops_repeated_closes(tmp_path):
+    import importlib
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    cap = importlib.import_module("capture_options")
+    rows = [["2026-11-06", 0.2648, 28], ["2026-11-07", 0.2652, 28],     # one close, two dates
+            ["2026-11-25", 0.2534, 29], ["2026-11-26", 0.2579, 28],     # Thanksgiving repeat
+            ["2026-11-27", 0.2222, 27], ["2026-11-30", 0.24, 31]]
+    assert [r[0] for r in cap.clean_rows(rows)] == ["2026-11-06", "2026-11-25", "2026-11-27", "2026-11-30"]
+    (tmp_path / "options").mkdir()
+    (tmp_path / "options" / "iv_history.json").write_text(json.dumps({"symbols": {"X": rows}}))
+    assert len(cap.load_history(str(tmp_path))["symbols"]["X"]) == 4
