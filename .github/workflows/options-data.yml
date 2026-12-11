@@ -16,14 +16,25 @@ name: Options data
 #
 # GitHub often starts scheduled runs hours late, and by the middle of the night
 # Yahoo has blanked most bids and asks, so one late start used to cost the day.
-# It is scheduled three times each evening; a run that finds the latest close
-# already published, or the market still open, does nothing and succeeds.
+# On 2026-12-09 GitHub started all three evening runs 12+ hours late, so it is now
+# scheduled nine times between the close and about 02:40 UTC (quotes were still
+# good at 03:10 UTC, blank by 06:13). The repo is public, so the extra runs are
+# free; a run that finds the latest close already published, or the market still
+# open, does nothing and succeeds.
 
 on:
   schedule:
-    - cron: "52 21 * * 1-5"   # 21:52 UTC, after the 16:00 ET close in both EDT and EST
-    - cron: "37 23 * * 1-5"   # 23:37 UTC, a backup if the first is late or Yahoo was slow
-    - cron: "17 1 * * 2-6"    # 01:17 UTC, the same evening in New York (Tue-Sat in UTC)
+    # Off the hour and half hour, when GitHub's queue is busiest.
+    - cron: "22 21 * * 1-5"   # 21:22 UTC, after the 16:00 ET close in both EDT and EST
+    - cron: "52 21 * * 1-5"
+    - cron: "27 22 * * 1-5"
+    - cron: "57 22 * * 1-5"
+    - cron: "37 23 * * 1-5"
+    # After midnight UTC it is still the same evening in New York (Tue-Sat in UTC).
+    - cron: "12 0 * * 2-6"
+    - cron: "47 0 * * 2-6"
+    - cron: "17 1 * * 2-6"
+    - cron: "42 2 * * 2-6"    # last try, still before Yahoo blanks the quotes
   workflow_dispatch:
 
 permissions:
