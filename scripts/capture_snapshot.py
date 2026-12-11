@@ -165,11 +165,15 @@ def record_iv(endpoints, record=True):
     except (OSError, ValueError):
         history = {"note": "At-the-money implied volatility of the expiry nearest 30 days out, recorded by "
                            "scripts/capture_snapshot.py after each US close. Rows are [date, iv, days to expiry]."}
-    # The New York trading day, not the UTC date: GitHub often starts this job
-    # hours late, past midnight UTC, which used to stamp a close a day late.
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from tracker import options as opt
-    day = dt.datetime.now(opt._ET).date().isoformat()
+    # The close these quotes are from, not the date the run started: GitHub often
+    # starts this job hours late, which used to stamp a close a day late. On a
+    # holiday that close is the day before's, already recorded, so nothing is added.
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from capture_options import session_day
+    day = session_day(dt.datetime.now(dt.timezone.utc)).isoformat()
+    if any(row[0] == day for rows in history.get("symbols", {}).values() for row in rows):
+        print("IV for the %s close is already recorded" % day)
+        return
     merge_iv(history, day, readings)
     os.makedirs(os.path.dirname(IV_OUT), exist_ok=True)
     with io.open(IV_OUT, "w", encoding="utf-8", newline="\n") as f:

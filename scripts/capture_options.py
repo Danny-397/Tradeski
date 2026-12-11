@@ -172,6 +172,19 @@ def build_scan(per_symbol: dict, updated: str, rate_source: str) -> dict:
     return {"updated": updated, "filters": {**SCAN_DEFAULTS}, "rate_source": rate_source, "kinds": kinds}
 
 
+def clean_rows(rows: list) -> list:
+    """Drop readings that repeat a close already in the history: one dated on a
+    market holiday (Thanksgiving 2026 saved Wednesday's quotes again with a day
+    less to expiry), and one with the same days to expiry as the row before it
+    (the same close saved twice under two dates, 2026-11-06/07). Saturday rows
+    stay: the snapshot job once stamped Friday's close with the next morning's date."""
+    out = []
+    for r in rows:
+        if not _holiday(r[0]) and not (out and out[-1][2] == r[2]):
+            out.append(r)
+    return out
+
+
 def load_history(prev_dir) -> dict:
     """Yesterday's iv_history.json from --prev, else the snapshot job's file in the repo."""
     for path in ([os.path.join(prev_dir, "options", "iv_history.json")] if prev_dir else []) + [IV_SEED]:
@@ -179,6 +192,7 @@ def load_history(prev_dir) -> dict:
             with io.open(path, encoding="utf-8") as f:
                 data = json.load(f)
             if isinstance(data.get("symbols"), dict):
+                data["symbols"] = {s: clean_rows(rows) for s, rows in data["symbols"].items()}
                 return data
         except (OSError, ValueError):
             continue
@@ -202,15 +216,55 @@ def still_useful(path: str) -> dict | None:
     return data if any(opt.year_fraction(e) > 0 for e in chains) else None
 
 
+def market_holidays(year: int) -> set:
+    """NYSE full-day closures in ``year``, by the exchange's rules (a Saturday holiday
+    closes the Friday before, a Sunday one the Monday after; New Year's Day on a
+    Saturday closes nothing). One-off closures are not modelled."""
+    def nth(month, weekday, n):           # n-th given weekday of a month (n=-1: the last)
+        if n > 0:
+            d = dt.date(year, month, 1)
+            return d + dt.timedelta(days=(weekday - d.weekday()) % 7 + 7 * (n - 1))
+        d = dt.date(year + month // 12, month % 12 + 1, 1) - dt.timedelta(days=1)
+        return d - dt.timedelta(days=(d.weekday() - weekday) % 7)
+
+    def observed(d):
+        return d - dt.timedelta(days=1) if d.weekday() == 5 else d + dt.timedelta(days=1) if d.weekday() == 6 else d
+
+    # Easter Sunday (anonymous Gregorian algorithm), for Good Friday.
+    a, b, c = year % 19, year // 100, year % 100
+    h = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30
+    k = (32 + 2 * (b % 4) + 2 * (c // 4) - h - c % 4) % 7
+    m = (a + 11 * h + 22 * k) // 451
+    easter = dt.date(year, (h + k - 7 * m + 114) // 31, (h + k - 7 * m + 114) % 31 + 1)
+    days = {nth(1, 0, 3), nth(2, 0, 3), easter - dt.timedelta(days=2), nth(5, 0, -1),
+            observed(dt.date(year, 7, 4)), nth(9, 0, 1), nth(11, 3, 4), observed(dt.date(year, 12, 25))}
+    if year >= 2022:
+        days.add(observed(dt.date(year, 6, 19)))
+    if dt.date(year, 1, 1).weekday() != 5:
+        days.add(observed(dt.date(year, 1, 1)))
+    return days
+
+
+def trading_day(day: dt.date) -> bool:
+    return day.weekday() < 5 and day not in market_holidays(day.year)
+
+
+def _holiday(iso: str) -> bool:
+    day = dt.date.fromisoformat(iso)
+    return day in market_holidays(day.year)
+
+
 def session_day(when: dt.datetime) -> dt.date:
     """The trading day whose close is the latest one at ``when``: today after the
-    close on a weekday, else the weekday before (holidays are not modelled)."""
+    close on a trading day, else the trading day before. On a holiday evening this
+    is the day before, so the job finds that close already published and does not
+    save the same quotes again as a new day (Thanksgiving 2026 did)."""
     t = when.astimezone(opt._ET)
     day = t.date()
-    if day.weekday() < 5 and t.time() >= CLOSE:
+    if trading_day(day) and t.time() >= CLOSE:
         return day
     day -= dt.timedelta(days=1)
-    while day.weekday() >= 5:
+    while not trading_day(day):
         day -= dt.timedelta(days=1)
     return day
 
@@ -289,7 +343,8 @@ def main(argv=None) -> int:
     write_json(os.path.join(out_dir, "index.json"), {"updated": now, "symbols": index})
     history = load_history(args.prev)
     history["note"] = IV_NOTE
-    day = dt.datetime.fromisoformat(now).astimezone(opt._ET).date().isoformat()
+    # The close these quotes are from, not the date the run happened to start.
+    day = session_day(dt.datetime.fromisoformat(now)).isoformat()
     write_json(os.path.join(out_dir, "iv_history.json"), merge_iv(history, day, readings))
     write_json(os.path.join(out_dir, "scan.json"), build_scan(scans, now, rate_source))
     print("IV recorded for %d symbols; scan built for %d" % (len(readings), len(scans)))
