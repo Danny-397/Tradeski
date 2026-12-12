@@ -19,8 +19,10 @@ name: Options data
 # On 2026-12-09 GitHub started all three evening runs 12+ hours late, so it is now
 # scheduled nine times between the close and about 02:40 UTC (quotes were still
 # good at 03:10 UTC, blank by 06:13). The repo is public, so the extra runs are
-# free; a run that finds the latest close already published, or the market still
-# open, does nothing and succeeds.
+# free; a run that finds the latest close already published does nothing and
+# succeeds. GitHub has also started them 10-15 h late, mid-way through the next
+# trading day, so a run that lands within 5.5 h of the close waits for it (hence
+# the 6 h timeout) instead of giving up.
 
 on:
   schedule:
@@ -47,7 +49,7 @@ concurrency:
 jobs:
   capture:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v5
 
