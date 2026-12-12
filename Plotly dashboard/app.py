@@ -1793,7 +1793,8 @@ def briefing() -> tuple:
     if not api_key:
         return jsonify({"error": "AI service not configured"}), 503
 
-    cache_key = f"briefing:{user_id}"
+    # Keyed on the holdings too, so adding or removing a position gets a fresh briefing.
+    cache_key = f"briefing:{user_id}:" + ",".join(f"{h['symbol']}:{h['shares']}" for h in holdings)
     if request.args.get("refresh") != "1":
         cached = _cache.get(cache_key)
         if cached:
