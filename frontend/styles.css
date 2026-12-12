@@ -1349,6 +1349,7 @@ select.form-input {
     .app-header { padding: 0 var(--s-6); }
     .market-status { display: none; }
     .header-right { gap: var(--s-2); }
+    .auth-email { display: none; } /* a long email pushed the page wider than a phone */
     .screener-btn { padding: 0 var(--s-4); }
     .screener-btn .btn-text { display: none; }
     .screener-btn.auth-signin-btn { padding: 0 var(--s-5); }
