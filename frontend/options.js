@@ -300,6 +300,12 @@ function optIvTag(shift) {
 }
 
 // "Jan 28, 2027" from "2027-01-28" (no time-zone shift).
+// YYYY-MM-DD in New York: expiries, earnings and the IV history are New York days,
+// and a US evening is already tomorrow in UTC.
+function optNyDay(d = new Date()) {
+    return d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+}
+
 function optDate(iso) {
     if (!iso) return "";
     const [y, m, d] = iso.split("-").map(Number);
@@ -547,7 +553,7 @@ function optSavePaper() {
 function optRenderPaper() {
     const list = optPaperLoad();
     const table = document.getElementById("paper-table");
-    const today = new Date().toISOString().slice(0, 10);
+    const today = optNyDay();
     if (!list.length) {
         table.innerHTML = `<tbody><tr><td class="feed-empty">No paper trades yet. Build a strategy, then press "Save as paper trade" to
             follow how it would have done.</td></tr></tbody>`;
@@ -569,7 +575,7 @@ function optRenderPaper() {
         return `<tr>
             <td><span class="cmp-name">${escapeHtml(t.symbol)} · ${escapeHtml(t.name)}</span>
                 <span class="paper-legs">${escapeHtml(legs)}</span></td>
-            <td>${optDate(t.saved_at.slice(0, 10))}<span class="paper-sub">stock $${Number(t.spot).toFixed(2)}</span></td>
+            <td>${optDate(optNyDay(new Date(t.saved_at)))}<span class="paper-sub">stock $${Number(t.spot).toFixed(2)}</span></td>
             <td>${optDate(t.expiry)}<span class="paper-sub">${expired ? "expired" : left === 0 ? "today" : left + " days left"}</span></td>
             <td class="opt-num">${t.entry >= 0 ? "paid " + optMoney(t.entry) : "collected " + optMoney(-t.entry)}</td>
             <td class="opt-num">${has ? (t.now >= 0 ? "worth " + optMoney(t.now) : "costs " + optMoney(-t.now) + " to close")
@@ -599,7 +605,7 @@ async function optRefreshPaper() {
     if (optState.paperBusy) return;
     optState.paperBusy = true;
     const status = document.getElementById("paper-status");
-    const today = new Date().toISOString().slice(0, 10);
+    const today = optNyDay();
     const list = optPaperLoad();
     const open = list.filter(t => optDaysBetween(today, t.expiry) >= 0);
     let done = 0;
@@ -948,7 +954,7 @@ function optExDividendStat(c) {
 
 function optEarningsStat(c) {
     if (!c.earnings) return "";
-    const today = new Date().toISOString().slice(0, 10);
+    const today = optNyDay();
     const days = optDaysBetween(today, c.earnings.date);
     const when = days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
     return `<div class="opt-stat${c.earnings_before_expiry ? " opt-stat-warn" : ""}" title="${c.earnings.estimated ? "Yahoo's estimate; the company may not have confirmed it yet" : "Confirmed date"}">
@@ -972,7 +978,7 @@ function optIvRankStat(c) {
     const h = optState.ivHistory;
     const rows = h && h.symbols ? h.symbols[c.symbol || optState.symbol] : null;
     if (!rows || !c.atm_iv) return "";
-    const today = new Date().toISOString().slice(0, 10);
+    const today = optNyDay();
     const r = optIvRank(rows, c.atm_iv, today, OPT_IV_MIN_DAYS);
     if (!r.n) return "";
     const range = `between ${optPct(r.low)} and ${optPct(r.high)}`;
@@ -1014,8 +1020,7 @@ function optRenderSummary() {
         ${optExDividendStat(c)}
         <p class="opt-note">${ivVsHv ? `Options are pricing volatility ${ivVsHv} what the stock has actually done lately. ` : ""}
             ${c.source === "end_of_day"
-                // New York's date: most nightly runs finish after midnight UTC.
-                ? `These are <strong>end-of-day quotes</strong> saved on ${escapeHtml(new Date(c.quotes_as_of).toLocaleDateString("en-CA", { timeZone: "America/New_York" }))}: the live option feed doesn't answer this server, so the chain updates once a day, after the close.`
+                ? `These are <strong>end-of-day quotes</strong> saved on ${escapeHtml(optNyDay(new Date(c.quotes_as_of)))}: the live option feed doesn't answer this server, so the chain updates once a day, after the close.`
                 : `Quotes are delayed about 15 minutes${closed ? "; the market is closed, so these are the last session's" : ""}.`}
             IV and Greeks are computed from each bid/ask midpoint with Black-Scholes, at a ${optPct(c.rate, 2)}
             interest rate (${escapeHtml(c.rate_source || "")}).</p>`;
@@ -1158,7 +1163,7 @@ function optDrawTerm() {
     const sel = t.rows.find(r => r.expiry === optState.expiry);
     const shapes = [];
     if (t.earnings) {
-        const d = optDaysBetween(new Date().toISOString().slice(0, 10), t.earnings.date);
+        const d = optDaysBetween(optNyDay(), t.earnings.date);
         if (d >= 0 && d <= t.rows[t.rows.length - 1].dte) {
             shapes.push({ type: "line", x0: d, x1: d, yref: "paper", y0: 0, y1: 1,
                           line: { color: "rgba(245,158,11,0.6)", width: 1, dash: "dot" } });
@@ -1278,7 +1283,7 @@ function optRenderStrategy() {
     ag.hidden = !a;
     if (a) {
         const name = optState.preset ? (OPT_PRESETS.find(([k]) => k === optState.preset) || [])[1] : null;
-        ag.href = optAlphaGlyphUrl(a, name, new Date().toISOString().slice(0, 10));
+        ag.href = optAlphaGlyphUrl(a, name, optNyDay());
     }
     results.hidden = !a;
     if (!a) {
