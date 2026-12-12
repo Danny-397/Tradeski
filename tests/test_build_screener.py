@@ -155,3 +155,13 @@ def test_screener_earnings_date_is_the_next_one_not_the_last():
     assert fund["earnings_date"] == dt.datetime.fromtimestamp(future, dt.timezone.utc).date().isoformat()
     only_past = bs.fundamentals_from_info({"sharesOutstanding": 1, "earningsTimestamp": past}, "2026-11-07")
     assert only_past["earnings_date"] is None
+
+
+def test_a_run_during_the_session_drops_the_partial_bar():
+    import datetime as dt
+    from tracker import options as opt
+    bars = {"X": [{"date": "2026-12-10", "close": 1.0}, {"date": "2026-12-11", "close": 2.0}]}
+    midday = dt.datetime(2026, 12, 11, 13, 41, tzinfo=opt._ET)
+    evening = dt.datetime(2026, 12, 11, 18, 0, tzinfo=opt._ET)
+    assert [b["date"] for b in bs.completed(bars, midday)["X"]] == ["2026-12-10"]
+    assert [b["date"] for b in bs.completed(bars, evening)["X"]] == ["2026-12-10", "2026-12-11"]

@@ -34,7 +34,7 @@ Every quantitative indicator is hand-written directly on NumPy arrays — no TA-
 | **Backend** | Python 3.12 · Flask · Flask-SocketIO · gevent |
 | **Frontend** | Vanilla JS · Plotly.js · Socket.IO |
 | **Data** | yfinance · FRED API · NewsAPI · Anthropic Claude |
-| **Tests** | 360 tests across 27 files — CI on every push |
+| **Tests** | 361 tests across 27 files — CI on every push |
 | **Deployment** | Render (backend) · Vercel (frontend) · tradeski.dev |
 
 ### Screenshots
@@ -210,7 +210,7 @@ Tradeski/
 │   ├── options.html           # The Options page (/options)
 │   └── options.js             # Options page: chain filters, strategy builder, scanner
 │
-├── tests/                     # pytest suite — 360 tests across 27 files
+├── tests/                     # pytest suite — 361 tests across 27 files
 │   ├── test_analyzer.py       # Indicator shape, value range, arithmetic correctness
 │   ├── test_analyzer_basic.py # Edge cases: empty input, flat series, single-element
 │   ├── test_fred.py           # FRED client with mocked HTTP — trend detection
@@ -291,7 +291,7 @@ Tradeski/
 | Fonts | Space Grotesk · JetBrains Mono |
 | CI/CD | GitHub Actions |
 | Linting | Flake8 |
-| Testing | pytest (360 tests) |
+| Testing | pytest (361 tests) |
 | Backend Hosting | Render |
 | Frontend Hosting | Vercel |
 
@@ -626,7 +626,7 @@ python -m http.server 8080 --directory frontend
 python -m pytest -v
 ```
 
-360 tests across 27 files:
+361 tests across 27 files:
 
 | File | What it covers |
 |:---|:---|
@@ -638,7 +638,7 @@ python -m pytest -v
 | `test_fred.py` | FRED client with mocked HTTP — trend detection, missing series, BLS/EIA series and units |
 | `test_news.py` | VADER: financial lexicon augmentation, aggregation |
 | `test_portfolio.py` | CRUD operations, UPSERT behavior, case-insensitive symbols |
-| `test_build_screener.py` | Screener data build: the symbol directory keeps only common stocks, technicals from known price paths, RSI identical to the chart's, price-derived ratios, row layout |
+| `test_build_screener.py` | Screener data build: the symbol directory keeps only common stocks, technicals from known price paths, RSI identical to the chart's, price-derived ratios, row layout, no partial bar from a run during the session |
 | `test_screener.py` | Normalization, ETF sector fallback, and the history fallback for when Yahoo blocks `.info` |
 | `test_screens.py` | Saved screens: validation (names, filter fields and bounds, symbol lists, limits), per-user storage and the `/screens` API |
 | `test_ohlc_history.py` | Dropping yfinance's NaN placeholder bar; JSON-safe numbers |

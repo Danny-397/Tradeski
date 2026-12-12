@@ -364,6 +364,16 @@ def previous_fundamentals(path: str | None) -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def completed(bars: dict, now: dt.datetime) -> dict:
+    """Bars up to the latest completed close. GitHub has started this job hours
+    late, during the next session, when Yahoo's last daily bar is that day's
+    partial one; saved, it would be shown as a close."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from capture_options import session_day
+    last = session_day(now).isoformat()
+    return {s: [b for b in v if b["date"] <= last] for s, v in bars.items()}
+
+
 # ── main ──────────────────────────────────────────────────────
 
 def main(argv=None):
@@ -388,7 +398,7 @@ def main(argv=None):
     funds.update(fresh)
     print(f"fundamentals: {len(fresh)} of {len(todo)} refreshed, {len(funds)} available")
 
-    bars = download_bars(symbols + ["SPY"])
+    bars = completed(download_bars(symbols + ["SPY"]), dt.datetime.now(dt.timezone.utc))
     bench = {b["date"]: b["close"] for b in bars.pop("SPY", [])}
     print(f"prices: {len(bars)} with data")
 
