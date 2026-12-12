@@ -1014,7 +1014,8 @@ function optRenderSummary() {
         ${optExDividendStat(c)}
         <p class="opt-note">${ivVsHv ? `Options are pricing volatility ${ivVsHv} what the stock has actually done lately. ` : ""}
             ${c.source === "end_of_day"
-                ? `These are <strong>end-of-day quotes</strong> saved at ${escapeHtml((c.quotes_as_of || "").slice(0, 10))}: the live option feed doesn't answer this server, so the chain updates once a day, after the close.`
+                // New York's date: most nightly runs finish after midnight UTC.
+                ? `These are <strong>end-of-day quotes</strong> saved on ${escapeHtml(new Date(c.quotes_as_of).toLocaleDateString("en-CA", { timeZone: "America/New_York" }))}: the live option feed doesn't answer this server, so the chain updates once a day, after the close.`
                 : `Quotes are delayed about 15 minutes${closed ? "; the market is closed, so these are the last session's" : ""}.`}
             IV and Greeks are computed from each bid/ask midpoint with Black-Scholes, at a ${optPct(c.rate, 2)}
             interest rate (${escapeHtml(c.rate_source || "")}).</p>`;
