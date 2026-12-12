@@ -100,3 +100,18 @@ def test_briefing_reports_a_refusal(monkeypatch):
         def create(self, **kwargs):
             return SimpleNamespace(stop_reason="refusal", content=[])
     assert _briefing(monkeypatch, Refuses())["reason"] == "refusal"
+
+
+def test_briefing_cache_follows_the_holdings(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setenv("FRED_API_KEY", "fixture")
+    run_eval.install_fixtures(monkeypatch.setattr)
+    holdings = [{"id": 1, **run_eval.SAMPLE_PORTFOLIO[0]}]
+    monkeypatch.setattr(app, "_resolve_user", lambda: 8)
+    monkeypatch.setattr(app.database, "get_portfolio", lambda uid: list(holdings))
+    monkeypatch.setattr(app.anthropic, "Anthropic", lambda api_key: Recorder("• NVDA closed at ${close}."))
+    post = lambda: app.app.test_client().post("/briefing").get_json()  # noqa: E731
+    assert post()["cached"] is False
+    assert post()["cached"] is True
+    holdings.append({"id": 2, **run_eval.SAMPLE_PORTFOLIO[1]})  # a position was added
+    assert post()["cached"] is False
