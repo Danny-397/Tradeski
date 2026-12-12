@@ -995,6 +995,24 @@ def test_nightly_job_knows_market_holidays():
     assert cap.session_day(ny(2026, 11, 27, 16, 30)) == dt.date(2026, 11, 27)  # half day: still a close
 
 
+def test_nightly_job_waits_for_a_close_that_is_near():
+    import importlib
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    cap = importlib.import_module("capture_options")
+
+    def ny(y, m, d, h, mi):
+        return dt.datetime(y, m, d, h, mi, tzinfo=opt._ET)
+
+    # The 12-11 runs GitHub started at 11:31 and 13:41 New York would have waited.
+    assert cap.seconds_to_close(ny(2026, 12, 11, 13, 41)) == (2 * 60 + 34) * 60
+    assert cap.seconds_to_close(ny(2026, 12, 11, 11, 31)) <= cap.MAX_WAIT
+    assert cap.seconds_to_close(ny(2026, 12, 11, 9, 45)) > cap.MAX_WAIT       # too early: gives up
+    assert cap.seconds_to_close(ny(2026, 12, 11, 16, 20)) is None             # already closed
+    assert cap.seconds_to_close(ny(2026, 12, 11, 8, 0)) is None               # not open yet
+    assert cap.seconds_to_close(ny(2026, 12, 12, 13, 0)) is None              # Saturday
+    assert cap.seconds_to_close(ny(2026, 12, 25, 13, 0)) is None              # Christmas
+
+
 def test_iv_history_drops_repeated_closes(tmp_path):
     import importlib
     sys.path.insert(0, os.path.join(ROOT, "scripts"))

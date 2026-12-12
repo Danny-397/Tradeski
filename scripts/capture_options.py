@@ -22,8 +22,9 @@ still has an expiry in the future.
 
 The workflow runs this several times each evening, because GitHub often starts
 scheduled runs hours late and Yahoo blanks most quotes overnight. A run does
-nothing (and succeeds) while the market is open, so midday quotes are never
-saved as closing ones, and once the latest close is already published.
+nothing (and succeeds) once the latest close is already published, and never
+saves midday quotes as closing ones: a run that starts within MAX_WAIT of the
+close waits for it, an earlier one does nothing.
 """
 
 from __future__ import annotations
@@ -55,6 +56,7 @@ IV_NOTE = ("At-the-money implied volatility of the expiry nearest 30 days out, r
 SCAN_DEFAULTS = {"min_dte": 20, "max_dte": 50, "max_delta": 0.30, "min_oi": 100, "max_spread_pct": 10.0}
 DEFAULT_RATE = 0.04        # as the backend assumes when FRED is unavailable
 OPEN, CLOSE = dt.time(9, 30), dt.time(16, 15)   # New York; quotes settle a few minutes after the 16:00 close
+MAX_WAIT = 5.5 * 3600      # a run that starts this close to the close waits for it (the job's limit is 6 h)
 
 
 def load_symbols(path: str = SYMBOLS_FILE) -> list:
@@ -269,6 +271,14 @@ def session_day(when: dt.datetime) -> dt.date:
     return day
 
 
+def seconds_to_close(now: dt.datetime) -> float | None:
+    """While the market is open, seconds until its quotes settle after the close; else None."""
+    t = now.astimezone(opt._ET)
+    if not (trading_day(t.date()) and OPEN <= t.time() < CLOSE):
+        return None
+    return (dt.datetime.combine(t.date(), CLOSE, tzinfo=opt._ET) - t).total_seconds()
+
+
 def skip_reason(now: dt.datetime, prev_dir, force: bool = False) -> str | None:
     """Why this run should do nothing, or None to capture."""
     t = now.astimezone(opt._ET)
@@ -295,6 +305,12 @@ def main(argv=None) -> int:
     ap.add_argument("--force", action="store_true", help="capture even if the latest close is already published")
     args = ap.parse_args(argv)
 
+    # GitHub has started these scheduled runs 10-15 h late, in the middle of the
+    # next trading day; one that lands within MAX_WAIT of the close waits for it.
+    wait = seconds_to_close(dt.datetime.now(dt.timezone.utc))
+    if wait is not None and wait <= MAX_WAIT:
+        print("waiting %d min for the close" % (wait // 60 + 1), flush=True)
+        time.sleep(wait + 1)
     reason = skip_reason(dt.datetime.now(dt.timezone.utc), args.prev, args.force)
     if reason:
         print("nothing to do: " + reason)
