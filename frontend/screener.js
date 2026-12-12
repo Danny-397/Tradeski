@@ -486,7 +486,7 @@ function scrReset() {
 
 function scrRefresh(resetPage) {
     if (!scrState.rows) return;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = scrToday();
     let matched = scrState.rows.filter(r => scrMatches(r, scrState.filters, today));
     if (scrState.onlyNew && scrState.fresh.size) matched = matched.filter(r => scrState.fresh.has(r.symbol));
     scrState.filtered = scrSort(matched, scrState.sort.col, scrState.sort.dir);
@@ -634,7 +634,8 @@ function scrSavedMessage(html, isError) {
     el.innerHTML = html || "";
 }
 
-function scrToday() { return new Date().toISOString().slice(0, 10); }
+// New York's date: earnings dates are New York days, and a US evening is already tomorrow in UTC.
+function scrToday() { return new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }); }
 
 function scrRenderSaved() {
     const sel = document.getElementById("scr-saved");
