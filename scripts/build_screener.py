@@ -173,6 +173,12 @@ def technicals(bars: list, bench: dict | None = None) -> dict | None:
 
     year = dates[-1][:4]
     ytd_base = next((c for d, c in zip(reversed(dates), reversed(closes)) if d[:4] < year), None)
+    # By date, not by counting bars: a one-year download holds 250-252 of them. It
+    # starts a year before the run, so its first bar can be a few days late.
+    year_ago = dt.date.fromisoformat(dates[-1]) - dt.timedelta(days=365)
+    year_base = next((c for d, c in zip(reversed(dates), reversed(closes)) if d <= year_ago.isoformat()), None)
+    if year_base is None and dates[0] <= (year_ago + dt.timedelta(days=7)).isoformat():
+        year_base = closes[0]
     avg_vol = sum(vols[-63:]) / len(vols[-63:])
     trs = [max(b["high"], p) - min(b["low"], p) for b, p in zip(bars[-14:], closes[-15:-1])
            if b.get("high") and b.get("low")]
@@ -188,7 +194,7 @@ def technicals(bars: list, bench: dict | None = None) -> dict | None:
         "rel_volume": _r(vols[-1] / avg_vol if avg_vol else None),
         "perf_1w": _r(_pct(price, back(5))), "perf_1m": _r(_pct(price, back(21))),
         "perf_3m": _r(_pct(price, back(63))), "perf_6m": _r(_pct(price, back(126))),
-        "perf_ytd": _r(_pct(price, ytd_base)), "perf_1y": _r(_pct(price, back(251))),
+        "perf_ytd": _r(_pct(price, ytd_base)), "perf_1y": _r(_pct(price, year_base)),
         "high_52w": _r(hi), "low_52w": _r(lo),
         "from_high": _r(_pct(price, hi)), "from_low": _r(_pct(price, lo)),
         "rsi": _r(_rsi(closes[-120:]), 1),

@@ -41,14 +41,14 @@ def _bars(closes, start="2025-11-07", volume=1000):
 
 
 def test_technicals_from_a_steady_uptrend():
-    closes = [100 * 1.001 ** i for i in range(260)]
+    closes = [100 * 1.001 ** i for i in range(366)]
     bars = _bars(closes)
     bars[-1]["volume"] = 3000
     t = bs.technicals(bars, {b["date"]: b["close"] for b in bars})
     assert t["price"] == pytest.approx(closes[-1], abs=0.01)
     assert t["change"] == pytest.approx(0.1, abs=0.01)
     assert t["perf_1m"] == pytest.approx((1.001 ** 21 - 1) * 100, abs=0.01)
-    assert t["perf_1y"] == pytest.approx((1.001 ** 251 - 1) * 100, abs=0.01)
+    assert t["perf_1y"] == pytest.approx((1.001 ** 365 - 1) * 100, abs=0.01)
     assert t["from_high"] == 0 and t["from_low"] > 0
     assert t["rsi"] == 100.0                                   # never a down day
     assert t["sma20"] > 0 and t["sma200"] > t["sma50"] > 0
@@ -61,6 +61,16 @@ def test_technicals_refuse_short_histories_and_skip_missing_long_windows():
     t = bs.technicals(_bars([10.0 + i * 0.1 for i in range(60)]))
     assert t["sma200"] is None and t["perf_1y"] is None and t["perf_6m"] is None
     assert t["beta"] is None                                    # no benchmark given
+
+
+def test_one_year_performance_survives_a_download_that_starts_a_few_days_late():
+    # Run on Dec 15, 2026: the download starts Dec 15, 2025 and the partial bar is
+    # dropped, so no bar is a full year before the last one (Dec 14).
+    bars = _bars([100.0] + [110.0] * 364, start="2025-12-15")
+    assert bars[-1]["date"] == "2026-12-14"
+    assert bs.technicals(bars)["perf_1y"] == 10.0
+    # A stock that listed weeks later has no one-year performance.
+    assert bs.technicals(bars[30:])["perf_1y"] is None
 
 
 def test_rsi_matches_the_dashboards_own_rsi():
