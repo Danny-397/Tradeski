@@ -165,3 +165,12 @@ def test_a_run_during_the_session_drops_the_partial_bar():
     evening = dt.datetime(2026, 12, 11, 18, 0, tzinfo=opt._ET)
     assert [b["date"] for b in bs.completed(bars, midday)["X"]] == ["2026-12-10"]
     assert [b["date"] for b in bs.completed(bars, evening)["X"]] == ["2026-12-10", "2026-12-11"]
+
+
+def test_a_symbol_with_only_the_partial_bar_is_left_out():
+    import datetime as dt
+    from tracker import options as opt
+    bars = {"X": [{"date": "2026-12-10", "close": 1.0}, {"date": "2026-12-11", "close": 2.0}],
+            "NEW": [{"date": "2026-12-11", "close": 5.0}]}
+    midday = dt.datetime(2026, 12, 11, 13, 41, tzinfo=opt._ET)
+    assert set(bs.completed(bars, midday)) == {"X"}

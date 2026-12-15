@@ -367,11 +367,13 @@ def previous_fundamentals(path: str | None) -> dict:
 def completed(bars: dict, now: dt.datetime) -> dict:
     """Bars up to the latest completed close. GitHub has started this job hours
     late, during the next session, when Yahoo's last daily bar is that day's
-    partial one; saved, it would be shown as a close."""
+    partial one; saved, it would be shown as a close. A symbol whose only bar
+    is that partial one (it listed today) is left out, not kept with no bars."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from capture_options import session_day
     last = session_day(now).isoformat()
-    return {s: [b for b in v if b["date"] <= last] for s, v in bars.items()}
+    kept = {s: [b for b in v if b["date"] <= last] for s, v in bars.items()}
+    return {s: v for s, v in kept.items() if v}
 
 
 # ── main ──────────────────────────────────────────────────────
