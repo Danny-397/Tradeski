@@ -182,6 +182,12 @@ function optIvRank(rows, current, today, minDays) {
     return out;
 }
 
+// 1 -> "1st", 12 -> "12th", 91 -> "91st".
+function optOrdinal(n) {
+    const teen = n % 100 >= 11 && n % 100 <= 13;
+    return n + ((!teen && ["", "st", "nd", "rd"][n % 10]) || "th");
+}
+
 // The trading day before an ISO date (weekends skipped): when an in-the-money
 // call is exercised to collect a dividend, it happens the day before the ex-date.
 function optDayBefore(iso) {
@@ -989,7 +995,7 @@ function optIvRankStat(c) {
     }
     return `<div class="opt-stat" title="Share of the ${r.n} daily readings since ${r.since} below today's ATM IV (they ranged ${range}). A short history, not a full year.">
         <span class="opt-stat-label">IV percentile (${r.n}d)</span>
-        <span class="opt-stat-val">${r.pct}th</span></div>`;
+        <span class="opt-stat-val">${optOrdinal(r.pct)}</span></div>`;
 }
 
 function optRenderSummary() {
