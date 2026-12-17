@@ -28,8 +28,8 @@ function load(names) {
 }
 
 const plain = (v) => JSON.parse(JSON.stringify(v));
-const { optChainRows, optPasses, optMoney, optPct, optLegText, optNum, optIvRank } =
-    load(["optNum", "optPasses", "optChainRows", "optMoney", "optPct", "optLegText", "optIvRank"]);
+const { optChainRows, optPasses, optMoney, optPct, optLegText, optNum, optIvRank, optOrdinal } =
+    load(["optNum", "optPasses", "optChainRows", "optMoney", "optPct", "optLegText", "optIvRank", "optOrdinal"]);
 
 const NO_FILTERS = { windowPct: null, side: "both", deltaMin: null, deltaMax: null,
                      minOi: null, minVol: null, maxSpread: null };
@@ -105,6 +105,11 @@ test("IV percentile waits for enough history", () => {
     assert.equal(r.pct, null);
     assert.equal(optIvRank(null, 0.3, "2026-11-06", 20).n, 0);
     assert.equal(optIvRank([["2026-11-03", 0.25, 30]], undefined, "2026-11-06", 20).pct, null);
+});
+
+test("percentile ordinals", () => {
+    assert.deepEqual([0, 1, 2, 3, 4, 11, 12, 13, 21, 50, 91, 92, 93, 100].map(optOrdinal),
+        ["0th", "1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "50th", "91st", "92nd", "93rd", "100th"]);
 });
 
 test("leg descriptions for Ski", () => {
