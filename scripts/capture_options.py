@@ -179,11 +179,16 @@ def clean_rows(rows: list) -> list:
     market holiday (Thanksgiving 2026 saved Wednesday's quotes again with a day
     less to expiry), and one with the same days to expiry as the row before it
     (the same close saved twice under two dates, 2026-11-06/07). Saturday rows
-    stay: the snapshot job once stamped Friday's close with the next morning's date."""
+    stay: the snapshot job once stamped Friday's close with the next morning's date.
+    The same days to expiry a week or more later is a real reading: the expiry
+    nearest 30 days rolls forward a week at a time (2026-12-04 and 12-11 were both 27)."""
     out = []
     for r in rows:
-        if not _holiday(r[0]) and not (out and out[-1][2] == r[2]):
-            out.append(r)
+        if _holiday(r[0]):
+            continue
+        if out and out[-1][2] == r[2] and (dt.date.fromisoformat(r[0]) - dt.date.fromisoformat(out[-1][0])).days < 7:
+            continue
+        out.append(r)
     return out
 
 
@@ -279,11 +284,17 @@ def seconds_to_close(now: dt.datetime) -> float | None:
     return (dt.datetime.combine(t.date(), CLOSE, tzinfo=opt._ET) - t).total_seconds()
 
 
+def market_open(now: dt.datetime) -> bool:
+    """Regular trading hours on a weekday: quotes now are midday quotes, not the close."""
+    t = now.astimezone(opt._ET)
+    return t.weekday() < 5 and OPEN <= t.time() < CLOSE
+
+
 def skip_reason(now: dt.datetime, prev_dir, force: bool = False) -> str | None:
     """Why this run should do nothing, or None to capture."""
-    t = now.astimezone(opt._ET)
-    if t.weekday() < 5 and OPEN <= t.time() < CLOSE:
-        return "the market is open (%s New York); these would be midday quotes, not the close" % t.strftime("%H:%M")
+    if market_open(now):
+        hhmm = now.astimezone(opt._ET).strftime("%H:%M")
+        return "the market is open (%s New York); these would be midday quotes, not the close" % hhmm
     if force or not prev_dir:
         return None
     try:

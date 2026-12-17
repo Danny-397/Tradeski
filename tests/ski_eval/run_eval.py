@@ -192,6 +192,8 @@ def install_fixtures(set_attr=setattr):
     set_attr(app, "_cached_filings", fixture_filings)
     set_attr(app, "_fetch_cached_news", fixture_news)
     set_attr(app, "fetch_fred_observations", fixture_fred)
+    import tracker.fred
+    set_attr(tracker.fred, "_fetch_observations", fixture_fred)   # get_macro_snapshot (the risk-free rate) reads it
     set_attr(app, "get_option_expirations", fixture_expirations)
     set_attr(app, "get_option_chain", fixture_option_chain)
     set_attr(app, "get_eod_options", lambda s, base: None)

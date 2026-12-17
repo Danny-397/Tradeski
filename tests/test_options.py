@@ -1024,3 +1024,49 @@ def test_iv_history_drops_repeated_closes(tmp_path):
     (tmp_path / "options").mkdir()
     (tmp_path / "options" / "iv_history.json").write_text(json.dumps({"symbols": {"X": rows}}))
     assert len(cap.load_history(str(tmp_path))["symbols"]["X"]) == 4
+
+
+def test_iv_history_keeps_a_reading_a_week_later_with_the_same_days_to_expiry():
+    import importlib
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    cap = importlib.import_module("capture_options")
+    # The expiry nearest 30 days rolled forward a week: both real closes are 27 days out.
+    rows = [["2026-12-03", 0.1456, 28], ["2026-12-04", 0.1723, 27],
+            ["2026-12-11", 0.2011, 27], ["2026-12-16", 0.2044, 30]]
+    assert [r[0] for r in cap.clean_rows(rows)] == ["2026-12-03", "2026-12-04", "2026-12-11", "2026-12-16"]
+
+
+def test_market_open_is_regular_weekday_hours_in_new_york():
+    import importlib
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    cap = importlib.import_module("capture_options")
+    utc = lambda *a: dt.datetime(*a, tzinfo=dt.timezone.utc)  # noqa: E731
+    assert cap.market_open(utc(2026, 12, 15, 15, 43))        # 10:43 New York: the late 12-15 snapshot run
+    assert not cap.market_open(utc(2026, 12, 17, 2, 2))      # 21:02 New York the evening before
+    assert not cap.market_open(utc(2026, 12, 12, 15, 43))    # Saturday
+
+
+def _snapshot_with(monkeypatch, tmp_path, history, chains):
+    import importlib
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    snap = importlib.import_module("capture_snapshot")
+    cap = importlib.import_module("capture_options")
+    out = tmp_path / "iv_history.json"
+    out.write_text(json.dumps(history))
+    monkeypatch.setattr(snap, "IV_OUT", str(out))
+    monkeypatch.setattr(snap, "OPTION_SYMS", list(chains))
+    monkeypatch.setattr(cap, "session_day", lambda now: dt.date(2026, 12, 16))
+    exp = {"expirations": ["2026-01-16"]}
+    monkeypatch.setattr(snap, "nearest_expiry", lambda e, t: "2026-01-16")
+    sym = lambda p: p.split("symbol=")[1].split("&")[0]  # noqa: E731
+    monkeypatch.setattr(snap, "get_json", lambda p: exp if "expirations" in p else chains[sym(p)])
+    snap.record_iv({})
+    return json.loads(out.read_text())["symbols"]
+
+
+def test_snapshot_rerun_fills_in_symbols_the_first_run_missed(monkeypatch, tmp_path):
+    first = {"symbols": {"SPY": [["2026-12-16", 0.2044, 30]]}}
+    chains = {"SPY": {"atm_iv": 0.3, "dte": 30}, "QQQ": {"atm_iv": 0.2762, "dte": 30}}
+    syms = _snapshot_with(monkeypatch, tmp_path, first, chains)
+    assert syms["SPY"] == [["2026-12-16", 0.2044, 30]]          # already recorded: kept
+    assert syms["QQQ"] == [["2026-12-16", 0.2762, 30]]          # missed the first time: added

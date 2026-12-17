@@ -171,7 +171,11 @@ def record_iv(endpoints, record=True):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from capture_options import session_day
     day = session_day(dt.datetime.now(dt.timezone.utc)).isoformat()
-    if any(row[0] == day for rows in history.get("symbols", {}).values() for row in rows):
+    # A rerun fills in symbols the first run missed; ones already recorded for
+    # this close keep their row (on a holiday that is the day before's close).
+    have = {s for s, rows in history.get("symbols", {}).items() if any(row[0] == day for row in rows)}
+    readings = {s: r for s, r in readings.items() if s not in have}
+    if not readings:
         print("IV for the %s close is already recorded" % day)
         return
     merge_iv(history, day, readings)
@@ -272,14 +276,22 @@ def main():
 
     # Chains first: none fresh means Yahoo served zeroed quotes (a run started
     # outside market hours), and IV read from those would poison the history.
-    fresh = capture_eod_chains()
+    # GitHub sometimes starts this job hours late, inside the next session: live
+    # quotes then are midday ones, and must not be saved as a close (2026-12-15).
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from capture_options import market_open
+    if market_open(dt.datetime.now(dt.timezone.utc)):
+        print("end-of-day option chains: skipped, the market is open")
+        fresh = 0
+    else:
+        fresh = capture_eod_chains()
     record_iv(endpoints, record=bool(fresh))
     if not fresh:
         # The offline Options window keeps the last good chain rather than show
         # IV of 1-6% read from blank quotes (12-04 and 12-08, runs started overnight).
         kept = previous_options()
         endpoints.update(kept)
-        print("options: quotes are blank, kept the previous snapshot's %d option endpoints" % len(kept))
+        print("options: no fresh closing quotes, kept the previous snapshot's %d option endpoints" % len(kept))
 
     print("macro (FRED public CSV):")
     endpoints["/macro"] = build_macro()
