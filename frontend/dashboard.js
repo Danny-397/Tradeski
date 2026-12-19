@@ -954,9 +954,11 @@ function initChartHoverListeners() {
             ? xVal.slice(0, 10)
             : new Date(xVal).toISOString().slice(0, 10);
 
-        const pct   = open > 0 ? ((close - open) / open * 100) : 0;
-        const dir   = close >= open ? "up" : "down";
-        const arrow = close >= open ? "▲" : "▼";
+        // From the previous candle's close, like the Change the strip shows on load.
+        const base  = idx > 0 ? pt.data.close[idx - 1] : open;
+        const pct   = base > 0 ? ((close - base) / base * 100) : 0;
+        const dir   = pct >= 0 ? "up" : "down";
+        const arrow = pct >= 0 ? "▲" : "▼";
         const range = high - low;
 
         const strip = document.getElementById("market-data-strip");
@@ -1142,7 +1144,7 @@ async function loadStats(sym) {
     if (!res.ok) return;
     const d = await res.json();
 
-    const pct   = d.open > 0 ? ((d.close - d.open) / d.open * 100) : 0;
+    const pct   = d.change_pct ?? 0;
     const dir   = pct >= 0 ? "up" : "down";
     const arrow = pct >= 0 ? "▲" : "▼";
 
@@ -1332,7 +1334,7 @@ async function buildTickerTape() {
             const res = await fetch(`${CFG.API}/stats?symbol=${sym}`);
             if (!res.ok) continue;
             const d   = await res.json();
-            const pct = d.open > 0 ? ((d.close - d.open) / d.open * 100) : 0;
+            const pct = d.change_pct ?? 0;
             results.push({ symbol: sym, price: d.close, pct });
         } catch (_) {}
     }

@@ -257,6 +257,9 @@ def stats() -> tuple:
     all_highs  = [b["high"] for b in bars]
     all_lows   = [b["low"]  for b in bars]
     window     = "day"
+    # A stock's change is from the previous close, as every quote page shows it.
+    # From the open, an overnight gap would be missing.
+    base       = bars[-2]["close"] if len(bars) > 1 else latest["open"]
     # Coins trade around the clock: their open/high/low/change are the last 24
     # hours (the same 5-minute bars as the 1D chart), not Yahoo's UTC calendar day.
     if symbol.endswith("-USD"):
@@ -267,10 +270,8 @@ def stats() -> tuple:
             all_highs.append(latest["high"])
             all_lows.append(latest["low"])
             window = "24h"
-    change_pct = (
-        (latest["close"] - latest["open"]) / latest["open"] * 100
-        if latest["open"] else 0.0
-    )
+            base = latest["open"]
+    change_pct = (latest["close"] - base) / base * 100 if base else 0.0
 
     result = {
         "symbol":     symbol,

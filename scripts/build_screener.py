@@ -38,6 +38,7 @@ import os
 import re
 import sys
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 DIRECTORY = "https://www.nasdaqtrader.com/dynamic/SymDir/{}.txt"
@@ -382,6 +383,20 @@ def completed(bars: dict, now: dt.datetime) -> dict:
     return {s: v for s, v in kept.items() if v}
 
 
+def common_close(bars: dict) -> tuple:
+    """(date, bars up to it) for the latest day most stocks have a bar for.
+
+    Yahoo publishes a day's bars over several hours: on 2026-12-18, four hours
+    after the close, four stocks in five still ended on the 17th, yet the page
+    called every price the 18th's close. One date for the whole table keeps the
+    label true and the rows comparable; the later run picks up the new day."""
+    if not bars:
+        return None, {}
+    day = Counter(v[-1]["date"] for v in bars.values()).most_common(1)[0][0]
+    kept = {s: [b for b in v if b["date"] <= day] for s, v in bars.items()}
+    return day, {s: v for s, v in kept.items() if v}
+
+
 # ── main ──────────────────────────────────────────────────────
 
 def main(argv=None):
@@ -408,9 +423,11 @@ def main(argv=None):
 
     bars = completed(download_bars(symbols + ["SPY"]), dt.datetime.now(dt.timezone.utc))
     bench = {b["date"]: b["close"] for b in bars.pop("SPY", [])}
-    print(f"prices: {len(bars)} with data")
+    latest, bars = common_close(bars)
+    latest = latest or today
+    print(f"prices: {len(bars)} with data, as of the {latest} close")
 
-    rows, latest = [], max((b[-1]["date"] for b in bars.values()), default=today)
+    rows = []
     for sym, name, exchange in universe:
         tech = technicals(bars.get(sym, []), bench)
         # Drop symbols that stopped trading (no bar in the last week of the data).

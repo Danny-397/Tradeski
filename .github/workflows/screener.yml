@@ -17,6 +17,7 @@ name: Screener data
 on:
   schedule:
     - cron: "15 22 * * 1-5"   # 22:15 UTC: after the 16:00 ET close in both EDT and EST
+    - cron: "45 4 * * 2-6"    # again at 04:45 UTC: Yahoo can take hours to publish every stock's bar
   workflow_dispatch:
     inputs:
       max_fundamentals:
