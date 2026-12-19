@@ -101,3 +101,13 @@ def test_stats_for_a_coin_cover_the_last_24_hours(monkeypatch):
     stock = app.app.test_client().get("/stats?symbol=AAPL").get_json()
     assert stock["window"] == "day"
     assert stock["close"] == round(daily[-1]["close"], 4)
+
+
+def test_stats_change_is_from_the_previous_close(monkeypatch):
+    """AAPL 2026-12-18: closed 328.73, opened 331.72, closed 337.76 = +2.75%, not +1.82%."""
+    monkeypatch.setattr(app, "_cache", SimpleCache())
+    monkeypatch.setattr(app.limiter, "enabled", False)
+    day = {"open": 331.72, "high": 338.80, "low": 326.33, "close": 337.76}
+    monkeypatch.setattr(app, "get_ohlc_history", lambda *a: [{**day, "close": 328.73}, day])
+    got = app.app.test_client().get("/stats?symbol=AAPL").get_json()
+    assert round(got["change_pct"], 2) == 2.75

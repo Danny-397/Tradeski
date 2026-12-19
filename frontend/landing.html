@@ -618,7 +618,7 @@
         results.forEach((d, i) => {
             if (!d || d.error) return;
             // Round before taking the sign, so a -0.004% move reads +0.00%, not -0.00%.
-            const pct  = d.open > 0 ? Math.round((d.close - d.open) / d.open * 10000) / 100 || 0 : 0;
+            const pct  = Math.round((d.change_pct ?? 0) * 100) / 100 || 0;
             const dir  = pct >= 0 ? "up" : "down";
             const sign = pct >= 0 ? "+" : "";
             const pEl  = items[i].querySelector(".ps-price");

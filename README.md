@@ -34,7 +34,7 @@ Every quantitative indicator is hand-written directly on NumPy arrays — no TA-
 | **Backend** | Python 3.12 · Flask · Flask-SocketIO · gevent |
 | **Frontend** | Vanilla JS · Plotly.js · Socket.IO |
 | **Data** | yfinance · FRED API · NewsAPI · Anthropic Claude |
-| **Tests** | 367 tests across 27 files — CI on every push |
+| **Tests** | 369 tests across 27 files — CI on every push |
 | **Deployment** | Render (backend) · Vercel (frontend) · tradeski.dev |
 
 ### Screenshots
@@ -210,7 +210,7 @@ Tradeski/
 │   ├── options.html           # The Options page (/options)
 │   └── options.js             # Options page: chain filters, strategy builder, scanner
 │
-├── tests/                     # pytest suite — 367 tests across 27 files
+├── tests/                     # pytest suite — 369 tests across 27 files
 │   ├── test_analyzer.py       # Indicator shape, value range, arithmetic correctness
 │   ├── test_analyzer_basic.py # Edge cases: empty input, flat series, single-element
 │   ├── test_fred.py           # FRED client with mocked HTTP — trend detection
@@ -291,7 +291,7 @@ Tradeski/
 | Fonts | Space Grotesk · JetBrains Mono |
 | CI/CD | GitHub Actions |
 | Linting | Flake8 |
-| Testing | pytest (367 tests) |
+| Testing | pytest (369 tests) |
 | Backend Hosting | Render |
 | Frontend Hosting | Vercel |
 
@@ -463,7 +463,7 @@ Returns live status for all three external API integrations.
 ```
 
 ### `GET /stats?symbol=AAPL`
-OHLC snapshot + real 52-week range from yfinance. Cached 5 minutes.
+OHLC snapshot + real 52-week range from yfinance. `change_pct` is from the previous close (for coins, over the last 24 hours). Cached 5 minutes.
 
 ```json
 {
@@ -626,7 +626,7 @@ python -m http.server 8080 --directory frontend
 python -m pytest -v
 ```
 
-367 tests across 27 files:
+369 tests across 27 files:
 
 | File | What it covers |
 |:---|:---|

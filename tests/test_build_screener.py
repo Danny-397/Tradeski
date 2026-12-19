@@ -184,3 +184,13 @@ def test_a_symbol_with_only_the_partial_bar_is_left_out():
             "NEW": [{"date": "2026-12-11", "close": 5.0}]}
     midday = dt.datetime(2026, 12, 11, 13, 41, tzinfo=opt._ET)
     assert set(bs.completed(bars, midday)) == {"X"}
+
+
+def test_the_table_uses_the_one_close_most_stocks_have():
+    """Yahoo publishes a day's bars over hours; a few early ones must not date the rest."""
+    old, new = {"date": "2026-12-17", "close": 1.0}, {"date": "2026-12-18", "close": 2.0}
+    day, kept = bs.common_close({"A": [old], "B": [old], "EARLY": [old, new], "NEW": [new]})
+    assert day == "2026-12-17"
+    assert kept == {"A": [old], "B": [old], "EARLY": [old]}
+    assert bs.common_close({"A": [old, new], "B": [old, new], "HALTED": [old]})[0] == "2026-12-18"
+    assert bs.common_close({}) == (None, {})
