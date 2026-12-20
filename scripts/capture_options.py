@@ -111,9 +111,9 @@ def merge_iv(history: dict, day: str, readings: dict) -> dict:
 
 
 def treasury_rate() -> tuple:
-    """(3-month Treasury yield, source) from FRED's public CSV, as the backend prices options."""
+    """(3-month Treasury yield, source) from FRED's public CSV, or Cboe's index when FRED refuses."""
+    import requests
     try:
-        import requests
         text = requests.get("https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS3MO", timeout=20).text
         for line in reversed(text.strip().splitlines()):
             value = line.split(",")[-1]
@@ -121,7 +121,15 @@ def treasury_rate() -> tuple:
                 return float(value) / 100.0, "the 3-month Treasury yield, from FRED"
     except Exception:
         pass
-    return DEFAULT_RATE, "an assumed rate: FRED was unavailable"
+    try:
+        resp = requests.get("https://cdn.cboe.com/api/global/us_indices/daily_prices/IRX_History.csv", timeout=20)
+        resp.raise_for_status()
+        d = float(resp.text.strip().splitlines()[-1].split(",")[-1]) / 1000.0     # ten times the rate in percent
+        # From the 13-week bill's discount rate to the bond-equivalent yield FRED quotes.
+        return 365 * d / (360 - 91 * d), "the 13-week Treasury bill yield, from Cboe"
+    except Exception:
+        pass
+    return DEFAULT_RATE, "an assumed rate: FRED and Cboe were unavailable"
 
 
 def analyse_symbol(data: dict, rate: float) -> tuple:
