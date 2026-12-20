@@ -123,6 +123,19 @@ def test_macro_snapshot_shape_matches_backend(snapshot):
         assert entry["trend"] in ("up", "down", "neutral")
 
 
+def test_macro_keeps_the_previous_value_when_fred_refuses(monkeypatch):
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import capture_snapshot as cap
+
+    def refuse(*a):
+        raise OSError("403")
+    monkeypatch.setattr(cap, "fred_latest", refuse)
+    kept = {"value": 3.7, "date": "2026-12-10"}
+    out = cap.build_macro({"CPIAUCSL": kept})
+    assert out["CPIAUCSL"] == kept
+    assert out["GDP"]["value"] is None
+
+
 def test_demo_mode_never_fakes_a_write():
     """Falling back on POST/DELETE would invent successful writes."""
     js = _read(DEMO_JS)
@@ -196,7 +209,7 @@ def test_blank_quotes_keep_the_previous_snapshots_options(tmp_path):
     prev = tmp_path / "demo-snapshot.js"
     prev.write_text('/* x */\nwindow.TRADESKI_SNAPSHOT = {"endpoints": {"/options/chain?symbol=AAPL&expiry=e": '
                     '{"atm_iv": 0.23}, "/stats?symbol=AAPL": {}}};\n', encoding="utf-8")
-    assert cap.previous_options(str(prev)) == {"/options/chain?symbol=AAPL&expiry=e": {"atm_iv": 0.23}}
-    assert cap.previous_options(str(tmp_path / "missing.js")) == {}
+    assert cap.previous_endpoints("/options/", str(prev)) == {"/options/chain?symbol=AAPL&expiry=e": {"atm_iv": 0.23}}
+    assert cap.previous_endpoints("/options/", str(tmp_path / "missing.js")) == {}
     prev.write_text("garbage", encoding="utf-8")
-    assert cap.previous_options(str(prev)) == {}
+    assert cap.previous_endpoints("/options/", str(prev)) == {}
