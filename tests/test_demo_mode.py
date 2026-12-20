@@ -136,6 +136,18 @@ def test_macro_keeps_the_previous_value_when_fred_refuses(monkeypatch):
     assert out["GDP"]["value"] is None
 
 
+def test_stale_macro_flags_old_and_blank_daily_series():
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import datetime as dt
+    import capture_snapshot as cap
+    macro = {sid: {"date": "2026-12-16"} for sid in cap.FREQUENT_SERIES}
+    macro["GDP"] = {"date": "2026-07-01"}                  # quarterly: old is normal
+    assert cap.stale_macro(macro, dt.date(2026, 12, 30)) == []
+    assert len(cap.stale_macro(macro, dt.date(2026, 12, 31))) == len(cap.FREQUENT_SERIES)
+    macro["DGS10"] = {"date": None}
+    assert cap.stale_macro(macro, dt.date(2026, 12, 19)) == ["DGS10"]
+
+
 def test_demo_mode_never_fakes_a_write():
     """Falling back on POST/DELETE would invent successful writes."""
     js = _read(DEMO_JS)
