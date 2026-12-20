@@ -1070,3 +1070,21 @@ def test_snapshot_rerun_fills_in_symbols_the_first_run_missed(monkeypatch, tmp_p
     syms = _snapshot_with(monkeypatch, tmp_path, first, chains)
     assert syms["SPY"] == [["2026-12-16", 0.2044, 30]]          # already recorded: kept
     assert syms["QQQ"] == [["2026-12-16", 0.2762, 30]]          # missed the first time: added
+
+
+def test_treasury_rate_uses_cboe_when_fred_refuses(monkeypatch):
+    import importlib
+    import requests
+    cap = importlib.import_module("capture_options")
+
+    def get(url, **_):
+        r = requests.Response()
+        r.status_code = 403 if "fred" in url or down else 200
+        r._content = b"<HTML>Access Denied</HTML>" if r.status_code == 403 else b"DATE,IRX\n12/18/2026,42.900000\n"
+        return r
+    monkeypatch.setattr(requests, "get", get)
+    down = False
+    rate, source = cap.treasury_rate()
+    assert abs(rate - 0.0440) < 0.0001 and "Cboe" in source        # the Treasury's own figure that day: 4.42%
+    down = True
+    assert cap.treasury_rate()[0] == cap.DEFAULT_RATE
