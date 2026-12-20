@@ -82,7 +82,8 @@ def fred_latest(series_id, transformation):
     return vals[-2:]
 
 
-def build_macro():
+def build_macro(previous=None):
+    """The macro strip; a series FRED refuses keeps its entry from the `previous` strip."""
     out = {}
     for sid, label, unit, desc, tr in FRED_SERIES:
         try:
@@ -90,6 +91,9 @@ def build_macro():
         except Exception as e:  # noqa: BLE001
             print("  FRED %-13s FAILED %s" % (sid, e))
             obs = []
+        if not obs and sid in (previous or {}):
+            out[sid] = previous[sid]
+            continue
         if not obs:
             out[sid] = {"label": label, "unit": unit, "description": desc,
                         "source": SOURCES.get(sid), "impact": IMPACT.get(sid),
@@ -186,13 +190,13 @@ def record_iv(endpoints, record=True):
     print("  wrote %s (%d symbols)" % (IV_OUT, len(readings)))
 
 
-def previous_options(path=OUT):
-    """The /options/ endpoints of the snapshot already on disk, or {}."""
+def previous_endpoints(prefix, path=OUT):
+    """The endpoints starting with `prefix` in the snapshot already on disk, or {}."""
     try:
         with io.open(path, encoding="utf-8") as f:
             text = f.read()
         body = text[text.index("window.TRADESKI_SNAPSHOT = ") + len("window.TRADESKI_SNAPSHOT = "):].strip().rstrip(";")
-        return {k: v for k, v in json.loads(body)["endpoints"].items() if k.startswith("/options/")}
+        return {k: v for k, v in json.loads(body)["endpoints"].items() if k.startswith(prefix)}
     except (OSError, ValueError, KeyError):
         return {}
 
@@ -289,12 +293,12 @@ def main():
     if not fresh:
         # The offline Options window keeps the last good chain rather than show
         # IV of 1-6% read from blank quotes (12-04 and 12-08, runs started overnight).
-        kept = previous_options()
+        kept = previous_endpoints("/options/")
         endpoints.update(kept)
         print("options: no fresh closing quotes, kept the previous snapshot's %d option endpoints" % len(kept))
 
     print("macro (FRED public CSV):")
-    endpoints["/macro"] = build_macro()
+    endpoints["/macro"] = build_macro(previous_endpoints("/macro").get("/macro"))
 
     # News needs a paid key and is not captured. The dashboard renders an empty
     # feed as "No news available", which is a clean state rather than an error.
