@@ -40,6 +40,10 @@ from tracker.fred import _SERIES, _SERIES_UNITS, IMPACT, SOURCES  # noqa: E402
 FRED_SERIES = [(sid, label, unit, desc, _SERIES_UNITS.get(sid))
                for sid, (label, unit, desc) in _SERIES.items()]
 
+# Published daily or weekly, so an old date means FRED has been refusing this job.
+FREQUENT_SERIES = ("DGS10", "T10Y2Y", "BAMLH0A0HYM2", "DCOILWTICO", "DHHNGSP", "GASREGW")
+MACRO_MAX_DAYS = 14
+
 
 def get(url, timeout=120):
     with urllib.request.urlopen(url, timeout=timeout) as r:
@@ -114,6 +118,12 @@ def build_macro(previous=None):
         }
         print("  FRED %-13s %s (%s)" % (sid, out[sid]["value"], date))
     return out
+
+
+def stale_macro(macro, today):
+    """The daily and weekly series that are blank or over MACRO_MAX_DAYS old."""
+    oldest = (today - dt.timedelta(days=MACRO_MAX_DAYS)).isoformat()
+    return [sid for sid in FREQUENT_SERIES if (macro.get(sid, {}).get("date") or "") < oldest]
 
 
 def nearest_expiry(expirations, target):
@@ -332,5 +342,15 @@ def main():
     print("\nwrote %s  (%.1f KB, %d endpoints)" % (OUT, len(js) / 1024, len(endpoints)))
 
 
+def check_macro():
+    """Run after the commit, so old macro figures fail the job without losing the day's prices."""
+    stale = stale_macro(previous_endpoints("/macro").get("/macro", {}), dt.date.today())
+    if stale:
+        print("macro figures over %d days old or blank: %s" % (MACRO_MAX_DAYS, ", ".join(stale)))
+    return 1 if stale else 0
+
+
 if __name__ == "__main__":
+    if "--check-macro" in sys.argv:
+        sys.exit(check_macro())
     sys.exit(main())
