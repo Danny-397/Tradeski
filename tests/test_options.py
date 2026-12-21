@@ -499,7 +499,7 @@ def test_vercel_routes_the_options_page():
     assert {"src": "/options", "dest": "/frontend/options.html"} in routes
     # Before the catch-all, or /options would 404 as a missing file.
     assert routes.index({"src": "/options", "dest": "/frontend/options.html"}) < \
-        next(i for i, r in enumerate(routes) if r.get("src") == "/(.*)")
+        next(i for i, r in enumerate(routes) if r.get("src") == "/(.*)" and "dest" in r)
 
 
 def test_what_if_scenarios_are_exact_pnl_at_round_moves():
