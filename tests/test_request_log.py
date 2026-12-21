@@ -17,5 +17,6 @@ def test_requests_are_logged_including_socketio(monkeypatch, capsys):
     client.get("/health", headers={"CF-Connecting-IP": "198.51.100.7", "User-Agent": "UptimeBot/1.0"})
     client.get("/socket.io/?EIO=4&transport=polling", headers={"User-Agent": "probe"})
     lines = capsys.readouterr().out.splitlines()
-    assert '198.51.100.7 GET /health "UptimeBot/1.0"' in lines
-    assert any(" GET /socket.io/ " in line and line.endswith('"probe"') for line in lines)
+    assert 'GET /health "UptimeBot/1.0"' in lines
+    assert not any("198.51.100.7" in line for line in lines)  # visitors' IPs stay out of the logs
+    assert any(line.startswith("GET /socket.io/ ") and line.endswith('"probe"') for line in lines)

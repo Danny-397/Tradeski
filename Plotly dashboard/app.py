@@ -66,10 +66,10 @@ socketio = SocketIO(
 def _log_requests(wsgi_app):
     """Print one line per request, /socket.io/ included, so Render's Logs tab
     shows what keeps the free instance awake. The gevent-websocket worker
-    ignores gunicorn's access log, and Render's request logs aren't on the free plan."""
+    ignores gunicorn's access log, and Render's request logs aren't on the free plan.
+    No IP address: the user agent names monitors and bots, which is what this is for."""
     def logged(environ, start_response):
-        print(environ.get("HTTP_CF_CONNECTING_IP") or environ.get("REMOTE_ADDR", "-"),
-              environ.get("REQUEST_METHOD", "-"), environ.get("PATH_INFO", "-"),
+        print(environ.get("REQUEST_METHOD", "-"), environ.get("PATH_INFO", "-"),
               f'"{environ.get("HTTP_USER_AGENT", "-")}"', flush=True)
         return wsgi_app(environ, start_response)
     return logged
