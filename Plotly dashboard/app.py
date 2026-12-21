@@ -1656,8 +1656,14 @@ def _run_ski(client, system, messages: list, data: ski_tools.SkiData, web_search
     return done(_reply_text(response) or SKI_EMPTY)
 
 
+SKI_DAILY_CAP = "300 per day"
+
+
 @app.route("/chat", methods=["POST"])
 @limiter.limit("20 per hour; 50 per day")
+# One bucket for every visitor: caps total API spend even if someone rotates IPs.
+# shortcut: memory:// storage resets when Render restarts the worker; move to Redis to make it a true daily total.
+@limiter.limit(lambda: SKI_DAILY_CAP, key_func=lambda: "ski-all-visitors")
 @optional_auth
 def chat() -> tuple:
     """Ski financial Q&A chatbot powered by Claude."""
