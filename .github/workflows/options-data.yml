@@ -84,5 +84,5 @@ jobs:
           # Vercel builds every branch it sees; a data branch is not a site.
           printf '{"git": {"deploymentEnabled": false}}\n' > vercel.json
           git add options README.md vercel.json
-          git commit -q -m "Options data ($(date -u +%Y-%m-%d))"
+          git commit -q -m "Options data ($(TZ=America/New_York date +%Y-%m-%d))"
           git push -q --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" options-data

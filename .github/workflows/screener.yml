@@ -69,5 +69,5 @@ jobs:
           # Vercel builds every branch it sees; a data branch is not a site.
           printf '{"git": {"deploymentEnabled": false}}\n' > vercel.json
           git add screener.json fundamentals.json README.md vercel.json
-          git commit -q -m "Screener data ($(date -u +%Y-%m-%d))"
+          git commit -q -m "Screener data ($(TZ=America/New_York date +%Y-%m-%d))"
           git push -q --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" screener-data
