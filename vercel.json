@@ -4,6 +4,7 @@
     { "src": "frontend/**", "use": "@vercel/static" }
   ],
   "routes": [
+    { "src": "/(.*)", "continue": true, "headers": { "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin", "Permissions-Policy": "camera=(), microphone=(), geolocation=()" } },
     { "src": "/app", "dest": "/frontend/index.html" },
     { "src": "/options", "dest": "/frontend/options.html" },
     { "src": "/", "dest": "/frontend/landing.html" },
