@@ -2100,7 +2100,7 @@ async function skiSend() {
             }),
         });
         if (res.status === 429) {
-            loadingBubble.textContent = "Rate limit reached — you can send up to 20 messages per hour. Try again later.";
+            loadingBubble.textContent = "Ski has reached its message limit for now. Try again later.";
             loadingBubble.classList.remove("loading");
             skiState.history.pop();
             return;
