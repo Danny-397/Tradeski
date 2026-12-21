@@ -63,6 +63,22 @@ socketio = SocketIO(
 )
 
 
+def _log_requests(wsgi_app):
+    """Print one line per request, /socket.io/ included, so Render's Logs tab
+    shows what keeps the free instance awake. The gevent-websocket worker
+    ignores gunicorn's access log, and Render's request logs aren't on the free plan."""
+    def logged(environ, start_response):
+        print(environ.get("HTTP_CF_CONNECTING_IP") or environ.get("REMOTE_ADDR", "-"),
+              environ.get("REQUEST_METHOD", "-"), environ.get("PATH_INFO", "-"),
+              f'"{environ.get("HTTP_USER_AGENT", "-")}"', flush=True)
+        return wsgi_app(environ, start_response)
+    return logged
+
+
+# Wrapped after SocketIO, whose middleware answers /socket.io/ before Flask sees it.
+app.wsgi_app = _log_requests(app.wsgi_app)
+
+
 def _client_ip() -> str:
     """The visitor's address, for rate limiting.
 
