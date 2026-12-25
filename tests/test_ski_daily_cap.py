@@ -32,6 +32,7 @@ def test_briefings_share_a_daily_cap_that_free_replies_do_not_use_up(monkeypatch
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture")
     monkeypatch.setattr(app.anthropic, "Anthropic", lambda **kw: None)
     monkeypatch.setattr(app, "_run_ski", lambda *a, **k: {"reply": "All quiet.", "tool_outputs": []})
+    monkeypatch.setattr(app.database, "get_credentials", lambda user_id: {"token_version": 0})
     holdings = []
     monkeypatch.setattr(app.database, "get_portfolio", lambda user_id: holdings)
     app.limiter.reset()

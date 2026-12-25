@@ -9,7 +9,7 @@ Live charts · Market news · Whole-market screener · Options strategy lab · A
 [![CI](https://github.com/Danny-397/Tradeski/actions/workflows/ci.yml/badge.svg)](https://github.com/Danny-397/Tradeski/actions/workflows/ci.yml)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-378%20passing-22c55e.svg)](#running-tests)
+[![Tests](https://img.shields.io/badge/tests-395%20passing-22c55e.svg)](#running-tests)
 [![Deploy: Render](https://img.shields.io/badge/backend-Render-46E3B7?logo=render&logoColor=white)](https://render.com)
 [![Deploy: Vercel](https://img.shields.io/badge/frontend-Vercel-000000?logo=vercel&logoColor=white)](https://vercel.com)
 
@@ -34,7 +34,7 @@ Every quantitative indicator is hand-written directly on NumPy arrays — no TA-
 | **Backend** | Python 3.12 · Flask · Flask-SocketIO · gevent |
 | **Frontend** | Vanilla JS · Plotly.js · Socket.IO |
 | **Data** | yfinance · FRED API · NewsAPI · Anthropic Claude |
-| **Tests** | 378 tests across 29 files — CI on every push |
+| **Tests** | 395 tests across 30 files — CI on every push |
 | **Deployment** | Render (backend) · Vercel (frontend) · tradeski.dev |
 
 ### Screenshots
@@ -210,7 +210,7 @@ Tradeski/
 │   ├── options.html           # The Options page (/options)
 │   └── options.js             # Options page: chain filters, strategy builder, scanner
 │
-├── tests/                     # pytest suite — 378 tests across 29 files
+├── tests/                     # pytest suite — 395 tests across 30 files
 │   ├── test_analyzer.py       # Indicator shape, value range, arithmetic correctness
 │   ├── test_analyzer_basic.py # Edge cases: empty input, flat series, single-element
 │   ├── test_fred.py           # FRED client with mocked HTTP — trend detection
@@ -291,7 +291,7 @@ Tradeski/
 | Fonts | Space Grotesk · JetBrains Mono |
 | CI/CD | GitHub Actions |
 | Linting | Flake8 |
-| Testing | pytest (378 tests) |
+| Testing | pytest (395 tests) |
 | Backend Hosting | Render |
 | Frontend Hosting | Vercel |
 
@@ -381,7 +381,7 @@ The briefing goes through the same tool loop as chat (without web search, so it 
 
 | Measure | Implementation |
 |:---|:---|
-| Authentication | Salted PBKDF2 password hashing (werkzeug) · signed, expiring bearer tokens (itsdangerous) · per-`user_id` row scoping so accounts are isolated |
+| Authentication | Salted PBKDF2 password hashing (werkzeug) · signed, expiring bearer tokens (itsdangerous) that a password reset or "sign out on all devices" cancels · per-`user_id` row scoping so accounts are isolated |
 | Rate limiting | Flask-Limiter: **10 req/min** per IP globally · **20/hr + 50/day** on `/chat` · **10/min** on `/auth/login` · **10/hr** on `/auth/register` |
 | Input sanitization | Strips HTML tags via regex · 500-character hard limit on chat messages · email/password validation on signup |
 | Symbol sanitization | Ticker restricted to `[A-Z0-9.]` — no injection vectors |
@@ -520,6 +520,12 @@ Create an account or sign in. Body: `{ "email": "you@example.com", "password": "
 { "token": "…", "user": { "id": 1, "email": "you@example.com" } }
 ```
 
+### `POST /auth/forgot` · `POST /auth/reset`
+`forgot` takes `{ "email": "…" }` and emails a reset link that works once, for an hour; the answer is the same whether or not the address has an account. `reset` takes `{ "token": "…", "password": "…" }`, sets the password, cancels every existing sign-in and returns a new token. Needs the `MAIL_*` variables; without them `forgot` answers 503.
+
+### `POST /auth/logout-all`
+Cancels every sign-in for the account, on all devices. **Requires authentication**.
+
 ### `GET /auth/me`
 Returns the signed-in user (requires `Authorization: Bearer <token>`).
 
@@ -626,12 +632,13 @@ python -m http.server 8080 --directory frontend
 python -m pytest -v
 ```
 
-378 tests across 29 files:
+395 tests across 30 files:
 
 | File | What it covers |
 |:---|:---|
 | `test_analyzer.py` | Indicator shape, value range, arithmetic correctness |
 | `test_analyzer_basic.py` | Edge cases: empty input, flat series, single-element arrays |
+| `test_password_reset.py` | Reset links (single use, expiry, no account disclosure), cancelling sign-ins |
 | `test_auth.py` | Registration, login, token handling, per-user scoping |
 | `test_demo_mode.py` | Demo fallback when no credentials are configured |
 | `test_input_limits.py` | NaN/Infinity holdings refused; the cache drops expired entries once full |

@@ -30,6 +30,7 @@ import anthropic
 from cache import SimpleCache
 from tracker import database
 from tracker import auth
+from tracker import mailer
 from tracker.fred import get_macro_snapshot, format_macro_context
 from tracker.fred import _fetch_observations as fetch_fred_observations
 from tracker import ski_tools, ski_grounding, sec_fundamentals, alert_eval
@@ -169,8 +170,16 @@ def _bearer_token() -> str:
 
 
 def _resolve_user() -> Optional[int]:
-    """Return the authenticated user id for this request, or None."""
-    return auth.verify_token(_bearer_token())
+    """Return the authenticated user id for this request, or None.
+
+    The account is read on every request so that a cancelled sign-in stops working at once.
+    """
+    found = auth.read_token(_bearer_token())
+    if found is None:
+        return None
+    user_id, version = found
+    account = database.get_credentials(user_id)
+    return user_id if account and account["token_version"] == version else None
 
 
 def require_auth(fn):
@@ -189,7 +198,11 @@ def optional_auth(fn):
     """Set g.user_id if a valid token is present; otherwise leave it None."""
     @wraps(fn)
     def wrapper(*args, **kwargs):
-        g.user_id = _resolve_user()
+        try:
+            g.user_id = _resolve_user()
+        except Exception as exc:  # database outage: these routes work signed out too
+            app.logger.warning("could not check the sign-in: %s", type(exc).__name__)
+            g.user_id = None
         return fn(*args, **kwargs)
     return wrapper
 
@@ -226,8 +239,84 @@ def login() -> tuple:
     if not user or not auth.verify_password(password, user["password_hash"]):
         return jsonify({"error": "Incorrect email or password."}), 401
 
-    token = auth.generate_token(user["id"])
+    token = auth.generate_token(user["id"], user["token_version"])
     return jsonify({"token": token, "user": {"id": user["id"], "email": user["email"]}})
+
+
+# Reset links always point here, never at the Host a request claims to be for.
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "https://www.tradeski.dev").rstrip("/")
+RESET_DAILY_CAP = "200 per day"  # all visitors together: protects the mail provider's quota
+
+
+def _json_body() -> dict:
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
+
+
+def _asked_email() -> str:
+    return str(_json_body().get("email") or "").strip().lower()[:254]
+
+
+@app.route("/auth/forgot", methods=["POST"])
+@limiter.limit("5 per hour")
+@limiter.limit("3 per hour", key_func=lambda: "reset-for:" + _asked_email())  # nobody's inbox gets flooded
+@limiter.limit(lambda: RESET_DAILY_CAP, key_func=lambda: "reset-all-visitors",
+               deduct_when=lambda _response: g.get("reset_sent", False))
+def forgot_password() -> tuple:
+    """Email a reset link. The answer is the same whether or not the address has an account."""
+    email = _asked_email()
+    if not auth.is_valid_email(email):
+        return jsonify({"error": "Enter a valid email address."}), 400
+    if not mailer.configured():
+        app.logger.error("password reset requested but MAIL_SERVER is not set")
+        return jsonify({"error": "Password reset emails aren't available right now."}), 503
+
+    user = database.get_user_by_email(email)
+    if user:
+        g.reset_sent = True
+        token = auth.generate_reset_token(user["id"], user["password_hash"])
+        # After "#", so the link's secret is never sent to a web server or its logs.
+        mailer.send("Reset your Tradeski password", user["email"],
+                    f"Choose a new Tradeski password (the link works once, for 1 hour):\n\n"
+                    f"{FRONTEND_URL}/app#reset={token}\n\n"
+                    "If you didn't ask for this, ignore this email. Your password has not changed.\n")
+    return jsonify({"message": "If that address has an account, a reset link is on its way. "
+                               "It can take a few minutes, so check your spam folder too."})
+
+
+@app.route("/auth/reset", methods=["POST"])
+@limiter.limit("10 per hour")
+def reset_password() -> tuple:
+    """Set a new password from an emailed link, sign out every device and sign this one in."""
+    data = _json_body()
+    password = data.get("password")
+    problem = auth.password_problem(password if isinstance(password, str) else "")
+    if problem:
+        return jsonify({"error": problem}), 400
+
+    expired = jsonify({"error": "This reset link has expired or was already used. Ask for a new one."}), 400
+    found = auth.read_reset_token(data.get("token"))
+    account = database.get_credentials(found[0]) if found else None
+    if not account or auth.password_stamp(account["password_hash"]) != found[1]:
+        return expired
+    if not database.replace_password(found[0], account["password_hash"], auth.hash_password(password)):
+        return expired
+
+    mailer.send("Your Tradeski password was changed", account["email"],
+                "Your Tradeski password was just changed and every device was signed out.\n\n"
+                f"If this wasn't you, reset it again at {FRONTEND_URL}/app and secure your email account.\n")
+    user = database.get_user_by_email(account["email"])
+    return jsonify({"token": auth.generate_token(user["id"], user["token_version"]),
+                    "user": {"id": user["id"], "email": user["email"]}})
+
+
+@app.route("/auth/logout-all", methods=["POST"])
+@limiter.limit("20 per hour")
+@require_auth
+def logout_everywhere() -> tuple:
+    """Cancel every sign-in for this account, on this device too."""
+    database.cancel_tokens(g.user_id)
+    return jsonify({"message": "Signed out on every device."})
 
 
 @app.route("/auth/me")
@@ -255,6 +344,7 @@ def health() -> tuple:
             "fred":      "configured" if os.environ.get("FRED_API_KEY")      else "missing",
             "news":      "configured" if os.environ.get("NEWS_API_KEY")       else "missing",
             "anthropic": "configured" if os.environ.get("ANTHROPIC_API_KEY")  else "missing",
+            "email":     "configured" if mailer.configured()                  else "missing",
         },
     })
 
@@ -1955,6 +2045,25 @@ except Exception as exc:
     _db_error = str(exc).strip().splitlines()[0][:200] if str(exc).strip() else type(exc).__name__
     app.logger.error("database unavailable at startup: %s", _db_error)
 socketio.start_background_task(_background_tracker)
+
+_db_retry_lock = threading.Lock()
+
+
+@app.before_request
+def _retry_database_setup():
+    """If the database was down at startup its tables were never brought up to date.
+    Do that when it is needed again, or accounts would stay broken until a restart."""
+    global _db_error
+    if not _db_error or not (request.path.startswith("/auth/") or _bearer_token()):
+        return
+    with _db_retry_lock:
+        if _db_error:
+            try:
+                database.init_db()
+                _db_error = None
+            except Exception as exc:
+                app.logger.warning("database still unavailable: %s", type(exc).__name__)
+
 
 DB_DOWN_MSG = ("Accounts are temporarily unavailable while the database is down. "
                "Charts, options, the screener and Ski still work.")

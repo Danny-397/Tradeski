@@ -17,6 +17,15 @@
     <!-- Shared design tokens. Must load before any page styles. -->
     <link rel="stylesheet" href="tokens.css">
     <link rel="stylesheet" href="styles.css">
+    <!-- Take a password-reset link's secret out of the address before analytics or history can record it. -->
+    <script>
+        (function () {
+            var m = /^#reset=([\w.-]+)$/.exec(location.hash);
+            if (!m) return;
+            window.TRADESKI_RESET_TOKEN = m[1];
+            history.replaceState(null, "", location.pathname + location.search);
+        })();
+    </script>
     <script defer src="/_vercel/insights/script.js"></script>
     <!-- Pinned, not "plotly-latest": that alias has been frozen at v1.58.5 since
          July 2021 and prints a deprecation warning on every load, so the chart
@@ -312,18 +321,20 @@
             <div class="modal-body">
                 <p class="auth-intro" id="auth-intro">Sign in to save your portfolio, alerts, and watchlist across devices.</p>
                 <form id="auth-form" class="auth-form" novalidate onsubmit="return false">
-                <div class="form-group">
-                    <label>Email</label>
+                <div class="form-group" id="auth-email-group">
+                    <label for="auth-email-input">Email</label>
                     <input type="email" id="auth-email-input" name="email" class="form-input"
                            placeholder="you@example.com" autocomplete="username"
                            spellcheck="false" />
                 </div>
-                <div class="form-group">
-                    <label>Password</label>
+                <div class="form-group" id="auth-password-group">
+                    <label for="auth-password-input" id="auth-password-label">Password</label>
                     <input type="password" id="auth-password-input" name="password" class="form-input"
                            placeholder="At least 8 characters" autocomplete="current-password" />
                 </div>
-                <div class="auth-error" id="auth-error" style="display:none"></div>
+                <button type="button" class="auth-toggle-btn auth-forgot-btn" id="auth-forgot-btn">Forgot password?</button>
+                <div class="auth-error" id="auth-error" role="alert" style="display:none"></div>
+                <div class="auth-notice" id="auth-notice" role="status" style="display:none"></div>
                 <button type="button" class="btn-primary full-width" id="auth-submit-btn">Sign in</button>
                 </form>
                 <p class="auth-toggle">
@@ -335,6 +346,22 @@
                     <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.
                     Tradeski is an educational tool, not investment advice.
                 </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== SIGN OUT ===== -->
+    <div class="modal-overlay" id="signout-modal" style="display:none">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="signout-title">
+            <div class="modal-header">
+                <span class="panel-title" id="signout-title">Sign out</span>
+                <button class="btn-icon" id="close-signout-btn" aria-label="Close">✕</button>
+            </div>
+            <div class="modal-body">
+                <p class="auth-intro">Lost a device, or think someone else is using your account? Sign out on all devices.</p>
+                <div class="auth-error" id="signout-error" role="alert" style="display:none"></div>
+                <button type="button" class="btn-primary full-width" id="signout-here-btn">Sign out on this device</button>
+                <button type="button" class="btn-secondary full-width" id="signout-all-btn">Sign out on all devices</button>
             </div>
         </div>
     </div>

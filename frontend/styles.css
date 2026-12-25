@@ -855,6 +855,15 @@ select.form-input {
     font-weight: 600;
     padding: 0 0 0 4px;
 }
+.auth-forgot-btn { align-self: flex-start; padding: 0; }
+.auth-notice {
+    background: var(--bg-control);
+    color: var(--text-primary);
+    font-size: var(--fs-xs);
+    line-height: var(--lh-base);
+    padding: var(--s-4) var(--s-5);
+    border-radius: var(--radius-sm);
+}
 .auth-toggle-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
 .auth-legal { text-align: center; font-size: var(--fs-micro); color: var(--text-muted); line-height: var(--lh-snug); }
 .auth-legal a { color: var(--text-secondary); text-decoration: underline; text-underline-offset: 2px; }

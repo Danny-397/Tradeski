@@ -38,6 +38,17 @@ services:
       # it the app uses ephemeral SQLite and loses data on each redeploy/sleep.
       - key: DATABASE_URL
         sync: false
+      # Password reset emails (same names as QuantumSafe's service).
+      - key: MAIL_SERVER
+        sync: false
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_DEFAULT_SENDER
+        sync: false
       - key: ANTHROPIC_API_KEY
         sync: false
       - key: FRED_API_KEY

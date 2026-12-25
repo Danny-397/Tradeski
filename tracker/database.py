@@ -137,9 +137,13 @@ def init_db() -> None:
             id            {_PK},
             email         TEXT NOT NULL UNIQUE{_NOCASE},
             password_hash TEXT NOT NULL,
-            created_at    {_TS_DEFAULT}
+            created_at    {_TS_DEFAULT},
+            token_version INTEGER NOT NULL DEFAULT 0
         )
     """)
+    # Accounts from before sign-ins could be cancelled.
+    if "token_version" not in _column_names(cursor, "users"):
+        _execute(cursor, "ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0")
 
     _execute(cursor, f"""
         CREATE TABLE IF NOT EXISTS alerts (
@@ -243,13 +247,13 @@ def get_user_by_email(email: str) -> Optional[dict]:
     cursor = conn.cursor()
     row = _fetchone(
         cursor,
-        "SELECT id, email, password_hash FROM users WHERE email = ?",
+        "SELECT id, email, password_hash, token_version FROM users WHERE email = ?",
         (email.strip().lower(),),
     )
     conn.close()
     if not row:
         return None
-    return {"id": row[0], "email": row[1], "password_hash": row[2]}
+    return {"id": row[0], "email": row[1], "password_hash": row[2], "token_version": row[3]}
 
 
 def get_user_by_id(user_id: int) -> Optional[dict]:
@@ -264,6 +268,42 @@ def get_user_by_id(user_id: int) -> Optional[dict]:
     if not row:
         return None
     return {"id": row[0], "email": row[1], "created_at": str(row[2])}
+
+
+def get_credentials(user_id: int) -> Optional[dict]:
+    """What a token or reset link is checked against. Never send this to a browser."""
+    conn = _connect()
+    try:
+        row = _fetchone(conn.cursor(), "SELECT email, password_hash, token_version FROM users WHERE id = ?",
+                        (user_id,))
+    finally:
+        conn.close()
+    return {"email": row[0], "password_hash": row[1], "token_version": row[2]} if row else None
+
+
+def cancel_tokens(user_id: int) -> None:
+    """Sign the user out on every device."""
+    conn = _connect()
+    try:
+        _execute(conn.cursor(), "UPDATE users SET token_version = token_version + 1 WHERE id = ?", (user_id,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def replace_password(user_id: int, old_hash: str, new_hash: str) -> bool:
+    """Set a new password and sign out every device. False if the password changed
+    in the meantime, so two uses of one reset link cannot both succeed."""
+    conn = _connect()
+    try:
+        cursor = conn.cursor()
+        _execute(cursor, "UPDATE users SET password_hash = ?, token_version = token_version + 1 "
+                         "WHERE id = ? AND password_hash = ?", (new_hash, user_id, old_hash))
+        changed = cursor.rowcount == 1
+        conn.commit()
+        return changed
+    finally:
+        conn.close()
 
 
 # ------------------------------------------------------------------------------

@@ -13,6 +13,7 @@ from cache import SimpleCache  # noqa: E402
 
 def test_portfolio_refuses_nan_and_infinity(monkeypatch):
     stored = []
+    monkeypatch.setattr(app, "_resolve_user", lambda: 1)
     monkeypatch.setattr(app.database, "get_portfolio", lambda user_id: [])
     monkeypatch.setattr(app.database, "upsert_holding", lambda *a: stored.append(a) or 1)
     client = app.app.test_client()
@@ -38,6 +39,7 @@ def test_cache_drops_expired_entries_once_full(monkeypatch):
 
 def test_a_portfolio_holds_a_bounded_number_of_symbols(monkeypatch):
     held = [{"symbol": f"T{i}"} for i in range(app.MAX_HOLDINGS)]
+    monkeypatch.setattr(app, "_resolve_user", lambda: 1)
     monkeypatch.setattr(app.database, "get_portfolio", lambda user_id: held)
     monkeypatch.setattr(app.database, "upsert_holding", lambda *a: 1)
     client = app.app.test_client()

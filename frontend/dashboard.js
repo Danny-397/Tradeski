@@ -72,6 +72,13 @@ window.fetch = function (input, init) {
             const headers = new Headers(init.headers || {});
             if (!headers.has("Authorization")) headers.set("Authorization", `Bearer ${token}`);
             init.headers = headers;
+            // This sign-in was cancelled from another device or by a password reset.
+            if (!url.startsWith(`${CFG.API}/auth/`)) {
+                return _origFetch(input, init).then((res) => {
+                    if (res.status === 401 && getToken() === token) logout();
+                    return res;
+                });
+            }
         }
     } catch (_) { /* fall through to a normal request */ }
     return _origFetch(input, init);
@@ -79,13 +86,20 @@ window.fetch = function (input, init) {
 
 function initAuth() {
     document.getElementById("signin-btn").addEventListener("click", () => openAuthModal("login"));
-    document.getElementById("logout-btn").addEventListener("click", logout);
+    document.getElementById("logout-btn").addEventListener("click", openSignoutModal);
+    document.getElementById("signout-here-btn").addEventListener("click", () => { closeSignoutModal(); logout(); });
+    document.getElementById("signout-all-btn").addEventListener("click", logoutEverywhere);
+    document.getElementById("close-signout-btn").addEventListener("click", closeSignoutModal);
+    document.getElementById("signout-modal").addEventListener("click", (e) => {
+        if (e.target === document.getElementById("signout-modal")) closeSignoutModal();
+    });
     document.getElementById("close-auth-btn").addEventListener("click", closeAuthModal);
     document.getElementById("auth-modal").addEventListener("click", (e) => {
         if (e.target === document.getElementById("auth-modal")) closeAuthModal();
     });
     document.getElementById("auth-toggle-btn").addEventListener("click", () =>
-        setAuthMode(authState.mode === "login" ? "register" : "login"));
+        setAuthMode(AUTH_MODES[authState.mode].toggleTo));
+    document.getElementById("auth-forgot-btn").addEventListener("click", () => setAuthMode("forgot"));
     document.getElementById("auth-submit-btn").addEventListener("click", submitAuth);
     ["auth-email-input", "auth-password-input"].forEach((id) => {
         document.getElementById(id).addEventListener("keydown", (e) => {
@@ -93,30 +107,59 @@ function initAuth() {
         });
     });
     validateSession();
+    // Opened from the link in a password-reset email (index.html took the token out of the address).
+    if (window.TRADESKI_RESET_TOKEN) openAuthModal("reset");
 }
 
 function openAuthModal(mode) {
     setAuthMode(mode || "login");
     clearAuthError();
     document.getElementById("auth-modal").style.display = "flex";
-    document.getElementById("auth-email-input").focus();
+    document.getElementById(mode === "reset" ? "auth-password-input" : "auth-email-input").focus();
 }
 
 function closeAuthModal() {
     document.getElementById("auth-modal").style.display = "none";
 }
 
+const AUTH_MODES = {
+    login: {
+        title: "Sign in", submit: "Sign in", endpoint: "login",
+        intro: "Sign in to save your portfolio, alerts, and watchlist across devices.",
+        toggleText: "New to Tradeski?", toggle: "Create an account", toggleTo: "register",
+    },
+    register: {
+        title: "Create account", submit: "Create account", endpoint: "register",
+        intro: "Create a free account to save your portfolio, alerts, and watchlist.",
+        toggleText: "Already have an account?", toggle: "Sign in", toggleTo: "login",
+    },
+    forgot: {
+        title: "Reset password", submit: "Email me a link", endpoint: "forgot",
+        intro: "Enter your account's email and we'll send you a link to choose a new password.",
+        toggleText: "Remembered it?", toggle: "Sign in", toggleTo: "login",
+    },
+    reset: {
+        title: "Choose a new password", submit: "Save password", endpoint: "reset",
+        intro: "This also signs out every device that is using your account.",
+        toggleText: "Link not working?", toggle: "Send a new one", toggleTo: "forgot",
+    },
+};
+
 function setAuthMode(mode) {
     authState.mode = mode;
-    const isLogin = mode === "login";
-    document.getElementById("auth-title").textContent = isLogin ? "Sign in" : "Create account";
-    document.getElementById("auth-submit-btn").textContent = isLogin ? "Sign in" : "Create account";
-    document.getElementById("auth-intro").textContent = isLogin
-        ? "Sign in to save your portfolio, alerts, and watchlist across devices."
-        : "Create a free account to save your portfolio, alerts, and watchlist.";
-    document.getElementById("auth-toggle-text").textContent = isLogin ? "New to Tradeski?" : "Already have an account?";
-    document.getElementById("auth-toggle-btn").textContent = isLogin ? "Create an account" : "Sign in";
-    document.getElementById("auth-password-input").setAttribute("autocomplete", isLogin ? "current-password" : "new-password");
+    const m = AUTH_MODES[mode];
+    const show = (id, on) => { document.getElementById(id).style.display = on ? "" : "none"; };
+    document.getElementById("auth-title").textContent = m.title;
+    document.getElementById("auth-submit-btn").textContent = m.submit;
+    document.getElementById("auth-intro").textContent = m.intro;
+    document.getElementById("auth-toggle-text").textContent = m.toggleText;
+    document.getElementById("auth-toggle-btn").textContent = m.toggle;
+    document.getElementById("auth-password-label").textContent = mode === "reset" ? "New password" : "Password";
+    document.getElementById("auth-password-input").setAttribute("autocomplete", mode === "login" ? "current-password" : "new-password");
+    show("auth-email-group", mode !== "reset");
+    show("auth-password-group", mode !== "forgot");
+    show("auth-forgot-btn", mode === "login");
+    show("auth-notice", false);
     clearAuthError();
 }
 
@@ -135,7 +178,16 @@ function clearAuthError() {
 async function submitAuth() {
     const email = document.getElementById("auth-email-input").value.trim();
     const password = document.getElementById("auth-password-input").value;
-    if (!email || !password) { showAuthError("Enter your email and password."); return; }
+    const mode = authState.mode;
+    if (mode === "forgot" && !email) { showAuthError("Enter your email."); return; }
+    if (mode === "reset" && !password) { showAuthError("Enter a new password."); return; }
+    if ((mode === "login" || mode === "register") && (!email || !password)) {
+        showAuthError("Enter your email and password.");
+        return;
+    }
+    const body = mode === "forgot" ? { email }
+        : mode === "reset" ? { token: window.TRADESKI_RESET_TOKEN, password }
+        : { email, password };
 
     const btn = document.getElementById("auth-submit-btn");
     const original = btn.textContent;
@@ -144,17 +196,25 @@ async function submitAuth() {
     clearAuthError();
 
     try {
-        const endpoint = authState.mode === "login" ? "login" : "register";
-        const res = await fetch(`${CFG.API}/auth/${endpoint}`, {
+        const res = await fetch(`${CFG.API}/auth/${AUTH_MODES[mode].endpoint}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, password }),
+            body: JSON.stringify(body),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-            showAuthError(data.error || "Something went wrong — please try again.");
+            showAuthError(data.error || (res.status === 429
+                ? "Too many attempts. Wait a while and try again."
+                : "Something went wrong — please try again."));
             return;
         }
+        if (mode === "forgot") {
+            const notice = document.getElementById("auth-notice");
+            notice.textContent = data.message;
+            notice.style.display = "";
+            return;
+        }
+        window.TRADESKI_RESET_TOKEN = undefined;
         setSession(data.token, data.user);
         closeAuthModal();
         document.getElementById("auth-password-input").value = "";
@@ -192,6 +252,35 @@ async function validateSession() {
 function logout() {
     clearSession();
     onSignedOut();
+}
+
+function openSignoutModal() {
+    document.getElementById("signout-error").style.display = "none";
+    document.getElementById("signout-modal").style.display = "flex";
+    document.getElementById("signout-here-btn").focus();
+}
+
+function closeSignoutModal() {
+    document.getElementById("signout-modal").style.display = "none";
+}
+
+async function logoutEverywhere() {
+    const btn = document.getElementById("signout-all-btn");
+    btn.disabled = true;
+    try {
+        const res = await fetch(`${CFG.API}/auth/logout-all`, { method: "POST" });
+        // 401: this sign-in was already cancelled, so only this device is left.
+        if (!res.ok && res.status !== 401) throw new Error(String(res.status));
+        closeSignoutModal();
+        if (getToken()) logout();
+    } catch (_) {
+        // Don't sign out here: it would look as if the other devices were signed out too.
+        const el = document.getElementById("signout-error");
+        el.textContent = "Couldn't sign out your other devices. Try again in a moment.";
+        el.style.display = "";
+    } finally {
+        btn.disabled = false;
+    }
 }
 
 function updateAuthUI() {
