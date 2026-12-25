@@ -22,3 +22,27 @@ def test_cap_counts_every_visitor_together(monkeypatch):
              for i in range(3)]
     app.limiter.reset()
     assert codes == [400, 400, 429]
+
+
+def test_briefings_share_a_daily_cap_that_free_replies_do_not_use_up(monkeypatch):
+    monkeypatch.setenv("FRED_API_KEY", "fixture")
+    app = run_eval.install_fixtures(monkeypatch.setattr)
+    monkeypatch.setattr(app.limiter, "enabled", True)
+    monkeypatch.setattr(app, "BRIEFING_DAILY_CAP", "2 per day")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture")
+    monkeypatch.setattr(app.anthropic, "Anthropic", lambda **kw: None)
+    monkeypatch.setattr(app, "_run_ski", lambda *a, **k: {"reply": "All quiet.", "tool_outputs": []})
+    holdings = []
+    monkeypatch.setattr(app.database, "get_portfolio", lambda user_id: holdings)
+    app.limiter.reset()
+    client = app.app.test_client()
+
+    def brief(user):
+        return client.post("/briefing?refresh=1", headers={
+            "Authorization": f"Bearer {app.auth.generate_token(user)}",
+            "CF-Connecting-IP": f"203.0.113.{user}"}).status_code
+    assert [brief(u) for u in range(1, 5)] == [200] * 4  # empty portfolios never call Claude
+    holdings.append({"id": 1, "symbol": "AAPL", "shares": 1.0, "avg_cost": 1.0})
+    codes = [brief(u) for u in range(1, 4)]
+    app.limiter.reset()
+    assert codes == [200, 200, 429]

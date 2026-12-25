@@ -50,6 +50,8 @@ from tracker.analyzer import (
 )
 
 app = Flask(__name__)
+# The largest real request is a long Ski conversation; refuse anything huge unread.
+app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
 
 _raw_origins = os.environ.get("ALLOWED_ORIGINS", "https://tradeski.dev,https://www.tradeski.dev")
 _allowed_origins = [o.strip() for o in _raw_origins.split(",") if o.strip()] if _raw_origins != "*" else "*"
@@ -69,7 +71,7 @@ def _log_requests(wsgi_app):
     ignores gunicorn's access log, and Render's request logs aren't on the free plan.
     No IP address: the user agent names monitors and bots, which is what this is for."""
     def logged(environ, start_response):
-        print(environ.get("REQUEST_METHOD", "-"), environ.get("PATH_INFO", "-"),
+        print(environ.get("REQUEST_METHOD", "-"), re.sub(r"[\x00-\x1f\x7f]", "?", environ.get("PATH_INFO", "-")),  # decoded: %0A would forge a line
               f'"{environ.get("HTTP_USER_AGENT", "-")}"', flush=True)
         return wsgi_app(environ, start_response)
     return logged
@@ -214,7 +216,7 @@ def register() -> tuple:
 
 
 @app.route("/auth/login", methods=["POST"])
-@limiter.limit("10 per minute")
+@limiter.limit("10 per minute; 60 per hour")
 def login() -> tuple:
     data = request.json or {}
     email = (data.get("email") or "").strip()
@@ -246,7 +248,9 @@ def health() -> tuple:
     return jsonify({
         "status": "degraded" if _db_error else "ok",
         "db": database.db_backend(),
-        **({"db_error": _db_error} if _db_error else {}),
+        # The driver's own message names the database host and user: keep it in the logs.
+        **({"db_error": "compute quota exceeded" if "quota" in _db_error else "database unavailable"}
+           if _db_error else {}),
         "services": {
             "fred":      "configured" if os.environ.get("FRED_API_KEY")      else "missing",
             "news":      "configured" if os.environ.get("NEWS_API_KEY")       else "missing",
@@ -588,6 +592,9 @@ def get_portfolio_route() -> tuple:
     })
 
 
+MAX_HOLDINGS = 100
+
+
 @app.route("/portfolio", methods=["POST"])
 @require_auth
 def add_holding_route() -> tuple:
@@ -612,6 +619,11 @@ def add_holding_route() -> tuple:
                 raise ValueError
         except (TypeError, ValueError):
             return jsonify({"error": "avg_cost must be a non-negative number"}), 400
+
+    # Every holding is priced on each portfolio load, so the list has to be bounded.
+    held = {h["symbol"] for h in database.get_portfolio(g.user_id)}
+    if symbol not in held and len(held) >= MAX_HOLDINGS:
+        return jsonify({"error": f"you can have up to {MAX_HOLDINGS} holdings"}), 400
 
     holding_id = database.upsert_holding(g.user_id, symbol, shares, avg_cost)
     return jsonify({"status": "ok", "id": holding_id})
@@ -764,7 +776,7 @@ def _fetch_cached_news(symbol: str) -> list:
 @app.route("/news")
 def news_endpoint() -> tuple:
     """Return scored headlines + aggregate sentiment for a symbol."""
-    symbol   = request.args.get("symbol", "AAPL").upper()
+    symbol   = _clean_symbol(request.args.get("symbol", "AAPL")) or "AAPL"
     news_key = os.environ.get("NEWS_API_KEY", "")
 
     if not news_key:
@@ -1795,8 +1807,20 @@ context (CPI, jobs, the Fed). You have no earnings calendar, so never state an e
 - Educational only. Never phrase anything as a recommendation to buy or sell."""
 
 
+BRIEFING_DAILY_CAP = "200 per day"
+
+
+def _briefing_cost_money(response) -> bool:
+    """True if Claude was called: not for cached replies, sign-in errors or empty portfolios."""
+    body = response.get_json(silent=True) or {}
+    return response.status_code == 200 and not body.get("cached") and body.get("reason") != "no_holdings"
+
+
 @app.route("/briefing", methods=["POST"])
 @limiter.limit("30 per hour; 100 per day")
+# Like Ski's cap: accounts are free to create, so per-visitor limits alone don't bound the API bill.
+@limiter.limit(lambda: BRIEFING_DAILY_CAP, key_func=lambda: "briefing-all-visitors",
+               deduct_when=_briefing_cost_money)
 @require_auth
 def briefing() -> tuple:
     """Proactive, portfolio-grounded briefing Ski generates for the dashboard.

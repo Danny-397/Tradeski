@@ -13,6 +13,7 @@ from cache import SimpleCache  # noqa: E402
 
 def test_portfolio_refuses_nan_and_infinity(monkeypatch):
     stored = []
+    monkeypatch.setattr(app.database, "get_portfolio", lambda user_id: [])
     monkeypatch.setattr(app.database, "upsert_holding", lambda *a: stored.append(a) or 1)
     client = app.app.test_client()
     headers = {"Authorization": f"Bearer {app.auth.generate_token(1)}", "Content-Type": "application/json"}
@@ -33,3 +34,16 @@ def test_cache_drops_expired_entries_once_full(monkeypatch):
         c.set(key, 1, ttl=-1)          # already expired, never read again
     c.set("fresh", 2, ttl=60)
     assert set(c.store) == {"fresh"} and c.get("fresh") == 2
+
+
+def test_a_portfolio_holds_a_bounded_number_of_symbols(monkeypatch):
+    held = [{"symbol": f"T{i}"} for i in range(app.MAX_HOLDINGS)]
+    monkeypatch.setattr(app.database, "get_portfolio", lambda user_id: held)
+    monkeypatch.setattr(app.database, "upsert_holding", lambda *a: 1)
+    client = app.app.test_client()
+    headers = {"Authorization": f"Bearer {app.auth.generate_token(1)}"}
+
+    def add(symbol):
+        return client.post("/portfolio", json={"symbol": symbol, "shares": 1}, headers=headers).status_code
+    assert add("AAPL") == 400
+    assert add("T5") == 200  # an existing holding can still be edited

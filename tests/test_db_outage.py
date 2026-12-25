@@ -19,6 +19,11 @@ def test_health_reports_a_database_outage(monkeypatch):
     assert "quota" in body["db_error"]
 
 
+def test_health_does_not_publish_the_database_address(monkeypatch):
+    monkeypatch.setattr(app, "_db_error", 'connection to "db.internal", user "owner" failed')
+    assert app.app.test_client().get("/health").get_json()["db_error"] == "database unavailable"
+
+
 def test_health_ok_with_the_database(monkeypatch):
     monkeypatch.setattr(app, "_db_error", None)
     body = app.app.test_client().get("/health").get_json()
