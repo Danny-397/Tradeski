@@ -11,6 +11,7 @@ import socket
 import ssl
 import threading
 from email.message import EmailMessage
+from email.utils import formatdate, make_msgid, parseaddr
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +44,9 @@ def _deliver(subject: str, recipient: str, body: str) -> None:
     try:
         msg = EmailMessage()
         msg["Subject"], msg["From"], msg["To"] = subject, _sender(), recipient
+        # Neither is added by smtplib, and mail without them is more likely to be called spam.
+        msg["Date"] = formatdate()
+        msg["Message-ID"] = make_msgid(domain=parseaddr(_sender())[1].rpartition("@")[2])
         msg.set_content(body)
         with _connect(os.environ["MAIL_SERVER"], int(os.environ.get("MAIL_PORT") or 587)) as smtp:
             if os.environ.get("MAIL_USERNAME"):
