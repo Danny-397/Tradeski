@@ -1,5 +1,6 @@
 """Password reset by emailed link, and cancelling sign-ins."""
 
+import contextlib
 import os
 import re
 import sqlite3
@@ -173,3 +174,21 @@ def test_a_mail_failure_does_not_log_the_link(monkeypatch, caplog):
     monkeypatch.setattr(mailer, "_connect", refuse)
     mailer._deliver("Reset", EMAIL, "https://x/app#reset=SECRET")
     assert "OSError" in caplog.text and "SECRET" not in caplog.text and EMAIL not in caplog.text
+
+
+def test_an_email_is_dated_and_identified_by_the_sender_domain(monkeypatch):
+    sent = []
+
+    class Smtp(contextlib.nullcontext):
+        def __enter__(self):
+            return self
+
+        def send_message(self, msg, to_addrs):
+            sent.append(msg)
+
+    monkeypatch.setenv("MAIL_SERVER", "smtp.example.com")
+    monkeypatch.delenv("MAIL_USERNAME", raising=False)
+    monkeypatch.setenv("MAIL_DEFAULT_SENDER", "Tradeski <no-reply@example.com>")
+    monkeypatch.setattr(mailer, "_connect", lambda host, port: Smtp())
+    mailer._deliver("Reset", EMAIL, "body")
+    assert sent[0]["Date"] and sent[0]["Message-ID"].endswith("@example.com>")
