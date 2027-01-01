@@ -1,0 +1,34 @@
+name: "Something is broken"
+description: "An error, a page that won't load, a sign-in problem, or trouble running it yourself."
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Issues are public, so please leave out passwords, API keys and personal details. The free server sleeps when nobody is using it, so the first load can take about a minute."
+  - type: dropdown
+    id: where
+    attributes:
+      label: "Where did it happen?"
+      options:
+        - "Website"
+        - "Account or sign-in"
+        - "Running it on my own computer"
+        - "Somewhere else"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "What did you do, and what happened?"
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: "Error message, if there was one"
+  - type: input
+    id: browser
+    attributes:
+      label: "Browser and device"
+      placeholder: "Chrome on Windows 11"

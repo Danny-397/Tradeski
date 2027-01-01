@@ -1,0 +1,42 @@
+name: "Wrong or missing data"
+description: "A price, chart, indicator, option or news item looks wrong, old or empty."
+title: "[Data] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Issues are public, so please leave out passwords, API keys and personal details. Free price data can be delayed by a few minutes."
+  - type: dropdown
+    id: where
+    attributes:
+      label: "Where did you see it?"
+      options:
+        - "Dashboard or chart"
+        - "Screener"
+        - "Options"
+        - "Portfolio or alerts"
+        - "Federal Reserve data"
+        - "News"
+        - "Ski (AI assistant)"
+        - "Somewhere else"
+    validations:
+      required: true
+  - type: input
+    id: symbol
+    attributes:
+      label: "Symbol"
+      placeholder: "AAPL"
+  - type: textarea
+    id: what
+    attributes:
+      label: "What did it show, and what should it have shown?"
+      description: "If you compared it with another site, say which one."
+    validations:
+      required: true
+  - type: input
+    id: when
+    attributes:
+      label: "Date, time and time zone"
+      placeholder: "2 Jan 2027, 10:15 New York time"
+    validations:
+      required: true
