@@ -1427,13 +1427,9 @@ select.form-input {
 
 @media (max-width: 640px) {
     #demo-banner { padding: var(--s-4) var(--s-5); font-size: var(--fs-xs); gap: var(--s-3) var(--s-4); }
-    #demo-banner .demo-text {
-        display: -webkit-box;
-        -webkit-line-clamp: 3;
-        line-clamp: 3;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-    }
+    /* Phones get the first sentence in full instead of the whole text cut off. */
+    #demo-banner .demo-dot, #demo-banner .demo-more { display: none; }
+    #demo-banner .demo-text { flex-basis: 100%; }
 }
 
 /* Visible only to screen readers (the page's level-one heading). */
@@ -1846,3 +1842,13 @@ select.form-input {
 /* Hand the strategy to AlphaGlyph's backtester. */
 .opt-ag-link { text-decoration: none; }
 .opt-ag-link[hidden] { display: none; }
+
+/* ===== OPTIONS PAGE: phones ===== */
+@media (max-width: 768px) {
+    /* The tab row scrolls by itself; before, it dragged the whole page sideways. */
+    .opt-tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+    .opt-tabs::-webkit-scrollbar { display: none; }
+    .opt-tabs .opt-tab { padding: 0 10px; }   /* narrow enough that the fourth tab shows, half cut off */
+    /* 16px stops iOS Safari from zooming when a field is focused. */
+    .opt-page .opt-symbol, .opt-page .cmp-target { font-size: 16px; }
+}
