@@ -41,9 +41,9 @@ Every quantitative indicator is hand-written directly on NumPy arrays — no TA-
 
 | | |
 |:---:|:---:|
-| ![Dashboard: NVDA candlesticks with Bollinger Bands and moving averages, the Federal Reserve macro ribbon, and the News tab](docs/screenshots/dashboard.png) | ![Screener: momentum leaders across 5,698 US stocks, a saved screen reporting 3 new matches since Nov 5, rows tagged New](docs/screenshots/screener.png) |
-| **Dashboard** — live chart with hand-computed indicators, Fed ribbon, News first | **Screener** — every US stock, ~40 filters, saved screens that flag new matches |
-| ![Strategy builder: an AAPL iron condor with cost, best and worst case, break-evens, chance of profit and the payoff chart with the expected-move band](docs/screenshots/options-strategy.png) | ![Compare and choose: nine strategies ranked for AAPL at $370 by profit at the target per dollar at risk, with market-implied odds](docs/screenshots/options-compare.png) |
+| ![Dashboard: NVDA candlesticks with Bollinger Bands and moving averages, the 13-reading macro ribbon, and the News tab](docs/screenshots/dashboard.png) | ![Screener: momentum leaders across 5,658 US stocks, with a saved screen reporting 10 new matches since Dec 30](docs/screenshots/screener.png) |
+| **Dashboard** — live chart with hand-computed indicators, macro ribbon, News first | **Screener** — every US stock, ~40 filters, saved screens that flag new matches |
+| ![Strategy builder: an AAPL iron condor with cost, best and worst case, break-evens, chance of profit and the payoff chart with the expected-move band](docs/screenshots/options-strategy.png) | ![Compare and choose: nine strategies ranked for AAPL at $354.20 by profit at the target per dollar at risk, with market-implied odds](docs/screenshots/options-compare.png) |
 | **Strategy builder** — outcome cards, payoff at expiry and today, expected range | **Compare & choose** — every strategy ranked for your price target |
 
 <div align="center">
@@ -429,6 +429,9 @@ with the backend running locally:
 ```bash
 python scripts/capture_snapshot.py     # writes frontend/demo-snapshot.js and appends to frontend/data/iv_history.json
 ```
+
+The README and landing-page screenshots come from the live site with
+`python scripts/capture_screenshots.py`; `python scripts/make_og.py` draws the link preview.
 
 `tests/test_demo_mode.py` guards the parts that break silently — snapshot
 coverage for every ticker symbol and timeframe, the macro payload shape, series
