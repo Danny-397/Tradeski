@@ -6,6 +6,7 @@
     <title>Privacy Policy — Tradeski</title>
     <meta name="description" content="How Tradeski collects, uses, and protects your data.">
     <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://www.tradeski.dev/privacy.html">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <!-- Fonts are self-hosted: the Google Fonts stylesheet blocked first paint for ~0.9 s on a mobile connection (Lighthouse, 2026-10-30). -->
     <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -76,7 +77,7 @@
         </a>
 
         <h1>Privacy policy</h1>
-        <p class="updated">Last updated: July 2, 2026</p>
+        <p class="updated">Last updated: January 1, 2027</p>
 
         <p class="lead">
             Tradeski ("we", "us") is an educational, real-time market analytics platform.
@@ -104,8 +105,8 @@
                     <td>Stored only as a salted one-way hash (PBKDF2). We never store or can read your plaintext password.</td>
                 </tr>
                 <tr>
-                    <td>Portfolio holdings, alerts, and watchlist</td>
-                    <td>The content you create in the app, saved so it persists across sessions and devices. These are self-reported paper entries, not linked to any brokerage.</td>
+                    <td>Portfolio holdings, alerts, and saved screens</td>
+                    <td>The content you create in the app, saved so it persists across sessions and devices. These are self-reported paper entries, not linked to any brokerage. A watchlist saved before that feature was removed is still stored.</td>
                 </tr>
                 <tr>
                     <td>IP address</td>
@@ -129,8 +130,8 @@
         <h2>2. How We Use Your Information</h2>
         <ul>
             <li>To provide, maintain, and secure the service and your account.</li>
-            <li>To save and display your portfolio, alerts, and watchlist.</li>
-            <li>To ground Ski's answers in the data you are viewing (your holdings and current market context).</li>
+            <li>To save and display your portfolio, alerts, and saved screens.</li>
+            <li>To ground Ski's answers in the data you are viewing (your holdings, the chart on screen, and current market context).</li>
             <li>To prevent abuse, debug problems, and improve the product.</li>
         </ul>
         <p>We do not sell, rent, or trade your personal information.</p>
@@ -140,11 +141,13 @@
         <table>
             <thead><tr><th>Provider</th><th>Purpose</th><th>What it receives</th></tr></thead>
             <tbody>
-                <tr><td>Anthropic (Claude)</td><td>Powers the Ski assistant</td><td>Your chat message plus market context; your email is not sent</td></tr>
-                <tr><td>Render</td><td>Backend hosting &amp; database</td><td>All stored account data</td></tr>
+                <tr><td>Anthropic (Claude)</td><td>Powers the Ski assistant</td><td>Your message and the recent messages in that chat, the chart you are viewing, and market data. If you are signed in, also your saved holdings (symbols, shares, average cost) and the values, P&amp;L and risk figures worked out from them, both when you chat and when the dashboard loads Ski's briefing. Ski can also search the web through Anthropic. Your email and password are not sent.</td></tr>
+                <tr><td>Render</td><td>Backend hosting</td><td>Every request to the app, including your account data while it is processed</td></tr>
+                <tr><td>Neon</td><td>Database</td><td>All stored account data</td></tr>
                 <tr><td>Email delivery provider</td><td>Sends password reset emails</td><td>Your email address and the reset message</td></tr>
                 <tr><td>Vercel</td><td>Frontend hosting &amp; analytics</td><td>Request metadata, aggregate analytics</td></tr>
-                <tr><td>FRED (St. Louis Fed), NewsAPI, Yahoo Finance</td><td>Market, macro &amp; news data</td><td>Only the ticker symbols being viewed — no personal data</td></tr>
+                <tr><td>FRED (St. Louis Fed), NewsAPI, Yahoo Finance, SEC</td><td>Market, macro, news &amp; company data</td><td>Only the ticker symbols or company names being looked up, which can include ones you hold. Not your identity, share counts or costs</td></tr>
+                <tr><td>GitHub, Socket.IO CDN</td><td>Serve screener and options data files, and a script the dashboard uses</td><td>Your IP address and standard browser request details</td></tr>
             </tbody>
         </table>
         <p>Each provider processes data under its own privacy policy. We share only what is needed for the feature to work.</p>
@@ -166,8 +169,8 @@
 
         <h2>6. Your Rights &amp; Choices</h2>
         <ul>
-            <li><strong>Access &amp; portability:</strong> you can view your holdings, alerts, and watchlist in the app at any time.</li>
-            <li><strong>Deletion:</strong> you can remove individual holdings, alerts, and watchlist items yourself. To delete your entire account and associated data, contact us at the address below.</li>
+            <li><strong>Access &amp; portability:</strong> you can view your holdings, alerts, and saved screens in the app at any time.</li>
+            <li><strong>Deletion:</strong> you can remove individual holdings, alerts, and saved screens yourself. To delete your entire account and associated data, contact us at the address below.</li>
             <li><strong>Correction:</strong> update your entries directly in the app.</li>
         </ul>
         <p>Depending on where you live (e.g., the EEA/UK or California), you may have additional rights under laws such as GDPR or the CCPA. We honor eligible requests.</p>
