@@ -121,11 +121,11 @@
             '<span class="demo-dot" aria-hidden="true"></span>' +
             '<span class="demo-text">' +
               '<strong>Offline demo.</strong> The live data backend is offline right now, so this dashboard is ' +
-              'replaying a snapshot of <strong>real market data captured <span class="demo-when">' + when + '</span></strong>. ' +
-              'Charts, indicators, the screener and the macro strip are genuine values from that moment. ' +
+              'replaying a snapshot of <strong>real market data captured <span class="demo-when">' + when + '</span></strong>.' +
+              '<span class="demo-more"> Charts, indicators, the screener and the macro strip are genuine values from that moment. ' +
               'Live streaming, news and account features need the backend.' +
               (AUTOMATED ? '' : ' ' + pausedUntil()) +
-            '</span>' +
+            '</span></span>' +
             '<a class="demo-link" href="https://github.com/Danny-397/Tradeski" ' +
                'target="_blank" rel="noopener">Source &amp; technical report &nearr;</a>';
         document.body.classList.add("demo-mode");
