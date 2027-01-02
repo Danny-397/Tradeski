@@ -8,7 +8,7 @@
     <meta property="og:title" content="Tradeski — AI Financial Analyst for Your Portfolio">
     <meta property="og:description" content="Ski is an AI analyst that knows your actual holdings, today's Federal Reserve macro data, and recent news sentiment. Ask how today's macro conditions affect your specific positions.">
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://tradeski.dev">
+    <meta property="og:url" content="https://www.tradeski.dev/">
     <meta property="og:site_name" content="Tradeski">
     <meta property="og:image" content="https://www.tradeski.dev/og-image.png">
     <meta property="og:image:width" content="1200">
@@ -19,6 +19,7 @@
     <meta name="twitter:description" content="Live market data, Federal Reserve macro, and news sentiment — answered against your actual holdings.">
     <meta name="twitter:image" content="https://www.tradeski.dev/og-image.png">
     <link rel="canonical" href="https://www.tradeski.dev/">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Tradeski","url":"https://www.tradeski.dev/"}</script>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <!-- Fonts are self-hosted: the Google Fonts stylesheet blocked first paint for ~0.9 s on a mobile connection (Lighthouse, 2026-10-30). -->
     <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -484,7 +485,7 @@
     <div class="container">
         <div class="section-head">
             <h2>How it's built.</h2>
-            <p>Deployed on Render and Vercel, with 337 passing tests and CI on every push.</p>
+            <p>Deployed on Render and Vercel, with an automated test suite and CI on every push.</p>
         </div>
         <div class="stack">
             <span>Python and Flask</span><span>Flask-SocketIO</span><span>Plotly.js</span><span>yfinance</span>
@@ -504,15 +505,15 @@
         <div class="privacy">
             <div>
                 <h3>Only what you save</h3>
-                <p>An email and a salted password hash if you create an account, plus the holdings, alerts, and watchlist you save. No brokerage, bank, or payment details.</p>
+                <p>An email and a salted password hash if you create an account, plus the holdings, alerts, and screens you save. No brokerage, bank, or payment details.</p>
             </div>
             <div>
-                <h3>Used only for Ski</h3>
-                <p>Your holdings are used so Ski can answer questions about your specific positions rather than generic ones.</p>
+                <h3>Used to run the app</h3>
+                <p>Your holdings are used to work out your P&amp;L and risk, and are sent to Anthropic, whose Claude model powers Ski, so its answers fit your positions.</p>
             </div>
             <div>
-                <h3>Never sold or shared</h3>
-                <p>Tradeski does not sell your data, share it with third parties, or use it for advertising.</p>
+                <h3>Never sold</h3>
+                <p>Tradeski does not sell your data or use it for advertising. It goes only to the services that run the app, and the privacy policy lists each one.</p>
             </div>
         </div>
         <p class="privacy-more">Read the full <a href="/privacy.html">privacy policy</a>.</p>
@@ -531,7 +532,7 @@
 
 <footer>
     <div class="footer-inner">
-        <span>© 2026 Tradeski · Educational tool, not investment advice.</span>
+        <span>© 2027 Tradeski · Educational tool, not investment advice.</span>
         <span><a href="/privacy.html">Privacy policy</a> · Built by <a href="https://danny-397.github.io/">Dan Lichtenberger</a></span>
     </div>
 </footer>
